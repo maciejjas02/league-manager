@@ -1,81 +1,337 @@
-import React from 'react';
+import { useState, useRef, useEffect } from 'react';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { 
-  CalendarDays, 
   Trophy, 
-  FileText, 
-  AlertTriangle, 
+  Calendar, 
   ShieldAlert, 
-  LayoutDashboard 
+  Users, 
+  FileText, 
+  LayoutDashboard,
+  Menu,
+  X,
+  Search,
+  Shield,
+  User,
+  KeyRound,
+  ChevronRight
 } from 'lucide-react';
-import { NavLink, Outlet } from 'react-router-dom';
-
-const navigation = [
-  { name: 'Dashboard', href: '/', icon: LayoutDashboard },
-  { name: 'Terminarz (CSP)', href: '/schedule', icon: CalendarDays },
-  { name: 'Rankingi i Elo', href: '/rankings', icon: Trophy },
-  { name: 'Relacje z Meczów', href: '/news', icon: FileText },
-  { name: 'Wykrywanie Anomalii', href: '/anomalies', icon: AlertTriangle },
-  { name: 'Obsada Sędziowska', href: '/referees', icon: ShieldAlert },
-];
+import { 
+  TEAMS_DB, 
+  PLAYERS_DB, 
+  ROLES_HIERARCHY, 
+  type UserRole 
+} from '../data/mockDatabase';
 
 export function DashboardLayout() {
-  return (
-    <div className="flex h-screen bg-gray-100">
-      {/* Sidebar */}
-      <div className="w-64 bg-slate-900 text-white flex flex-col">
-        <div className="p-5">
-          <h1 className="text-xl font-bold tracking-wider text-emerald-400">
-            LEAGUE MANAGER
-          </h1>
-          <p className="text-xs text-slate-400 mt-1">Smart Admin Panel</p>
-        </div>
-        
-        <nav className="flex-1 px-3 space-y-1 mt-5">
-          {navigation.map((item) => (
-            <NavLink
-              key={item.name}
-              to={item.href}
-              className={({ isActive }) =>
-                `flex items-center px-3 py-2.5 text-sm font-medium rounded-md transition-colors ${
-                  isActive 
-                    ? 'bg-slate-800 text-emerald-400' 
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                }`
-              }
-            >
-              <item.icon className="mr-3 h-5 w-5 flex-shrink-0" />
-              {item.name}
-            </NavLink>
-          ))}
-        </nav>
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [currentRole, setCurrentRole] = useState<UserRole>('organizer');
 
-        <div className="p-4 border-t border-slate-800">
-          <div className="flex items-center">
-            <div className="h-8 w-8 rounded-full bg-slate-700 flex items-center justify-center">
-              <span className="text-sm font-medium">AD</span>
-            </div>
-            <div className="ml-3">
-              <p className="text-sm font-medium">Admin</p>
+  const location = useLocation();
+  const navigate = useNavigate();
+  const searchContainerRef = useRef<HTMLDivElement>(null);
+
+  const navigation = [
+    { name: 'Podsumowanie', href: '/', icon: LayoutDashboard },
+    { name: 'Terminarz (CSP)', href: '/schedule', icon: Calendar },
+    { name: 'Rankingi i ELO', href: '/rankings', icon: Trophy },
+    { name: 'Wykrywanie Anomalii', href: '/anomalies', icon: ShieldAlert },
+    { name: 'Obsada Sędziowska', href: '/referees', icon: Users },
+    { name: 'Relacje z Meczów', href: '/news', icon: FileText },
+  ];
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        searchContainerRef.current &&
+        !searchContainerRef.current.contains(event.target as Node)
+      ) {
+        setIsSearchFocused(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  const matchedTeams = normalizedQuery
+    ? TEAMS_DB.filter(
+        (team) =>
+          team.name.toLowerCase().includes(normalizedQuery) ||
+          team.shortName.toLowerCase().includes(normalizedQuery)
+      )
+    : [];
+
+  const matchedPlayers = normalizedQuery
+    ? PLAYERS_DB.filter((player) => {
+        const fullName = `${player.firstName} ${player.lastName}`.toLowerCase();
+        const reversedName = `${player.lastName} ${player.firstName}`.toLowerCase();
+        const nickname = player.nickname?.toLowerCase() || '';
+        const teamName = player.teamName.toLowerCase();
+        return (
+          fullName.includes(normalizedQuery) ||
+          reversedName.includes(normalizedQuery) ||
+          nickname.includes(normalizedQuery) ||
+          teamName.includes(normalizedQuery)
+        );
+      })
+    : [];
+
+  const activeRoleObj = ROLES_HIERARCHY.find((r) => r.id === currentRole)!;
+
+  const handleSelectTeam = (teamId: number) => {
+    setIsSearchFocused(false);
+    setSearchQuery('');
+    navigate(`/teams/${teamId}`);
+  };
+
+  const handleSelectPlayer = (playerId: number) => {
+    setIsSearchFocused(false);
+    setSearchQuery('');
+    navigate(`/players/${playerId}`);
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50 flex">
+      {sidebarOpen && (
+        <div 
+          className="fixed inset-0 z-40 bg-gray-900/50 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      {/* Sidebar */}
+      <div className={`fixed inset-y-0 left-0 z-50 w-64 bg-slate-900 text-white transform transition-transform duration-200 ease-in-out lg:translate-x-0 lg:static lg:inset-0 flex flex-col justify-between ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+        <div>
+          <div className="flex items-center justify-between h-16 px-6 bg-slate-950">
+            <Link to="/" className="flex items-center space-x-2">
+              <Trophy className="w-6 h-6 text-emerald-400" />
+              <span className="text-lg font-bold tracking-wider">AI LEAGUE</span>
+            </Link>
+            <button className="lg:hidden text-gray-400 hover:text-white" onClick={() => setSidebarOpen(false)}>
+              <X className="w-6 h-6" />
+            </button>
+          </div>
+
+          <div className="px-4 py-6 space-y-1">
+            <p className="px-2 text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+              Moduły Główne
+            </p>
+            {navigation.map((item) => {
+              const isActive = location.pathname === item.href;
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.name}
+                  to={item.href}
+                  onClick={() => setSidebarOpen(false)}
+                  className={`flex items-center px-3 py-2.5 text-sm font-medium rounded-lg transition-colors ${
+                    isActive 
+                      ? 'bg-emerald-600 text-white' 
+                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                  }`}
+                >
+                  <Icon className={`w-5 h-5 mr-3 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                  {item.name}
+                </Link>
+              );
+            })}
+
+            <div className="pt-6 mt-6 border-t border-slate-800">
+              <p className="px-2 text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                Baza Klubów i Graczy
+              </p>
+              <Link
+                to="/teams/1"
+                onClick={() => setSidebarOpen(false)}
+                className={`flex items-center px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
+                  location.pathname.startsWith('/teams')
+                    ? 'bg-emerald-600 text-white'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                <Shield className="w-4 h-4 mr-3 text-emerald-400" />
+                Przegląd Drużyn
+              </Link>
+              <Link
+                to="/players/101"
+                onClick={() => setSidebarOpen(false)}
+                className={`flex items-center px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
+                  location.pathname.startsWith('/players')
+                    ? 'bg-emerald-600 text-white'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                <User className="w-4 h-4 mr-3 text-blue-400" />
+                Profile Zawodników
+              </Link>
             </div>
           </div>
+        </div>
+
+        <div className="p-4 m-3 bg-slate-800/80 rounded-xl border border-slate-700 text-xs space-y-1.5">
+          <div className="flex items-center justify-between text-slate-300 font-semibold">
+            <span className="flex items-center">
+              <KeyRound className="w-3.5 h-3.5 mr-1.5 text-emerald-400" />
+              Poziom uprawnień: {activeRoleObj.level}/5
+            </span>
+          </div>
+          <p className="text-[11px] text-slate-400 leading-relaxed">
+            {activeRoleObj.description}
+          </p>
         </div>
       </div>
 
-      {/* Main Content Area */}
-      <main className="flex-1 overflow-y-auto">
-        <header className="bg-white shadow-sm">
-          <div className="max-w-7xl mx-auto py-4 px-8">
-            <h2 className="text-lg font-semibold text-gray-800">
-              Panel Zarządzania Rozgrywkami
-            </h2>
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="bg-white shadow-xs border-b border-gray-200 z-30">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between px-4 sm:px-6 py-3 gap-3">
+            
+            <div className="flex items-center justify-between">
+              <div className="flex items-center">
+                <button 
+                  className="text-gray-500 hover:text-gray-700 lg:hidden mr-3"
+                  onClick={() => setSidebarOpen(true)}
+                >
+                  <Menu className="w-6 h-6" />
+                </button>
+                <h1 className="text-base sm:text-lg font-bold text-gray-800 truncate">
+                  System Zarządzania Ligą
+                </h1>
+              </div>
+            </div>
+
+            {/* Globalna wyszukiwarka */}
+            <div ref={searchContainerRef} className="relative flex-1 max-w-md mx-auto md:mx-4 w-full">
+              <div className="relative">
+                <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onFocus={() => setIsSearchFocused(true)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setIsSearchFocused(true);
+                  }}
+                  placeholder='Szukaj klubu (np. "orł") lub zawodnika (np. "Kowalski")...'
+                  className="w-full pl-9 pr-8 py-1.5 text-xs sm:text-sm bg-gray-50 border border-gray-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all"
+                />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
+              {isSearchFocused && normalizedQuery.length > 0 && (
+                <div className="absolute left-0 right-0 mt-2 bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden z-50 max-h-96 overflow-y-auto">
+                  {matchedTeams.length === 0 && matchedPlayers.length === 0 ? (
+                    <div className="p-4 text-center text-xs text-gray-500">
+                      Brak drużyn lub zawodników pasujących do frazy <strong>"{searchQuery}"</strong>
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-gray-100">
+                      {matchedTeams.length > 0 && (
+                        <div className="p-2">
+                          <p className="px-2 py-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+                            Drużyny ({matchedTeams.length})
+                          </p>
+                          {matchedTeams.map((team) => (
+                            <button
+                              key={team.id}
+                              onClick={() => handleSelectTeam(team.id)}
+                              className="w-full flex items-center justify-between px-3 py-2 hover:bg-emerald-50 rounded-lg text-left transition-colors cursor-pointer group"
+                            >
+                              <div className="flex items-center space-x-2.5">
+                                <div className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-xs">
+                                  <Shield className="w-4 h-4" />
+                                </div>
+                                <div>
+                                  <p className="text-xs font-bold text-gray-900 group-hover:text-emerald-700">
+                                    {team.name}
+                                  </p>
+                                  <p className="text-[11px] text-gray-500">
+                                    {team.leagueName} • ELO: {team.elo}
+                                  </p>
+                                </div>
+                              </div>
+                              <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-emerald-600" />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {matchedPlayers.length > 0 && (
+                        <div className="p-2">
+                          <p className="px-2 py-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+                            Zawodnicy ({matchedPlayers.length})
+                          </p>
+                          {matchedPlayers.map((player) => (
+                            <button
+                              key={player.id}
+                              onClick={() => handleSelectPlayer(player.id)}
+                              className="w-full flex items-center justify-between px-3 py-2 hover:bg-blue-50 rounded-lg text-left transition-colors cursor-pointer group"
+                            >
+                              <div className="flex items-center space-x-2.5">
+                                <div className="w-7 h-7 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-xs">
+                                  {player.firstName[0]}
+                                  {player.lastName[0]}
+                                </div>
+                                <div>
+                                  <p className="text-xs font-bold text-gray-900 group-hover:text-blue-700">
+                                    {player.firstName} {player.lastName}{' '}
+                                    {player.nickname && (
+                                      <span className="text-gray-400 font-normal">"{player.nickname}"</span>
+                                    )}
+                                  </p>
+                                  <p className="text-[11px] text-gray-500">
+                                    {player.teamName} • {player.position} (#{player.jerseyNumber})
+                                  </p>
+                                </div>
+                              </div>
+                              <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-blue-600" />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Wybór Roli */}
+            <div className="flex items-center justify-end space-x-3">
+              <div className="flex items-center space-x-1.5 bg-gray-50 px-2.5 py-1 rounded-xl border border-gray-200">
+                <KeyRound className="w-3.5 h-3.5 text-emerald-600" />
+                <span className="text-[11px] font-semibold text-gray-500">Rola:</span>
+                <select
+                  value={currentRole}
+                  onChange={(e) => setCurrentRole(e.target.value as UserRole)}
+                  className="text-xs font-bold text-gray-800 bg-transparent outline-none cursor-pointer"
+                >
+                  {ROLES_HIERARCHY.map((role) => (
+                    <option key={role.id} value={role.id}>
+                      {role.level}. {role.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
           </div>
         </header>
-        
-        <div className="p-8 max-w-7xl mx-auto">
-          {/* Tutaj będą wstrzykiwane poszczególne widoki (np. Terminarz, Rankingi) */}
+
+        {/* Tutaj React Router wstawia aktywną podstronę */}
+        <main className="flex-1 p-6 overflow-y-auto">
           <Outlet />
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   );
 }
