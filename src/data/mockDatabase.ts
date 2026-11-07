@@ -388,7 +388,7 @@ export const PLAYERS_DB: PlayerProfile[] = [
     id: 501,
     firstName: 'Kamil',
     lastName: 'Bąk',
-    nickname: 'Snajper',
+    nickname: 'Bączek',
     teamId: 5,
     teamName: 'Błyskawica',
     position: 'Napastnik',

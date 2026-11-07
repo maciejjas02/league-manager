@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { 
   Trophy, 
   TrendingUp, 
@@ -250,7 +251,9 @@ export function RankingsView() {
                           </td>
                           <td className="px-4 py-3.5 font-bold text-gray-900">
                             <div className="flex items-center flex-wrap">
-                              <span>{team.name}</span>
+                              <Link to={`/teams/${team.id}`} className="hover:text-emerald-600 hover:underline transition-colors">
+                                {team.name}
+                              </Link>
                               {badge}
                             </div>
                           </td>
@@ -330,7 +333,11 @@ export function RankingsView() {
                       return (
                         <tr key={team.id} className="hover:bg-gray-50/70 transition-colors">
                           <td className="px-4 py-3.5 font-bold text-gray-500">#{index + 1}</td>
-                          <td className="px-4 py-3.5 font-bold text-gray-900">{team.name}</td>
+                          <td className="px-4 py-3.5 font-bold text-gray-900">
+                            <Link to={`/teams/${team.id}`} className="hover:text-emerald-600 hover:underline transition-colors">
+                              {team.name}
+                            </Link>
+                          </td>
                           <td className="px-3 py-3.5">
                             <span
                               className={`text-xs font-semibold px-2 py-0.5 rounded ${

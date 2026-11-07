@@ -1,498 +1,402 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { 
-  CalendarDays, 
-  Settings, 
-  Play, 
-  MapPin, 
+  Calendar, 
   Clock, 
-  Info, 
-  Edit2, 
-  Check, 
-  X, 
-  Layers, 
-  AlertCircle,
-  AlertTriangle
+  MapPin, 
+  Play, 
+  AlertTriangle, 
+  CheckCircle2, 
+  Filter, 
+  Shield, 
+  UserCheck,
+  Sparkles
 } from 'lucide-react';
-
-interface League {
-  id: number;
-  name: string;
-  division: number;
-  teams: string[];
-}
-
-interface Pitch {
-  id: number;
-  name: string;
-  surface: string;
-}
+import { useUserRole } from '../components/DashboardLayout';
 
 interface MatchItem {
   id: number;
-  leagueId: number;
-  matchday: number;
+  round: string;
   date: string;
+  league: string;
+  homeTeamId: number;
+  homeTeam: string;
+  awayTeamId: number;
+  awayTeam: string;
+  pitch: string;
+  address: string;
   time: string;
-  pitchId: number;
-  teamA: string;
-  teamB: string;
-  isManuallyEdited: boolean;
+  referee: string;
 }
 
-interface ConflictStatus {
-  type: 'none' | 'warning' | 'error';
-  message: string;
-}
-
-const mockLeagues: League[] = [
-  { 
-    id: 1, 
-    name: 'I Liga Orlikowa (Dywizja A)', 
-    division: 1,
-    teams: ['FC Orły', 'Sparta Wwa', 'KS Tygrysy', 'Błyskawica', 'Wikingowie', 'Sokoły']
+const INITIAL_MATCHES: MatchItem[] = [
+  {
+    id: 1,
+    round: '13. Kolejka',
+    date: 'Sobota, 14.11.2026',
+    league: 'I Liga Orlikowa (Dywizja A)',
+    homeTeamId: 1,
+    homeTeam: 'FC Orły Warszawa',
+    awayTeamId: 3,
+    awayTeam: 'KS Tygrysy',
+    pitch: 'Boisko nr 1 (Orlik Mokotów)',
+    address: 'ul. Kazimierzowska 58',
+    time: '18:00',
+    referee: 'Piotr Sędziowski',
   },
-  { 
-    id: 2, 
-    name: 'II Liga Orlikowa (Dywizja B)', 
-    division: 2,
-    teams: ['Młode Wilki', 'Husaria', 'Grom Wwa', 'Feniks', 'Tornado', 'Zjednoczeni']
-  }
+  {
+    id: 2,
+    round: '13. Kolejka',
+    date: 'Sobota, 14.11.2026',
+    league: 'I Liga Orlikowa (Dywizja A)',
+    homeTeamId: 2,
+    homeTeam: 'Sparta Wwa',
+    awayTeamId: 4,
+    awayTeam: 'Orły Sokoły',
+    pitch: 'Boisko nr 1 (Orlik Mokotów)',
+    address: 'ul. Kazimierzowska 58',
+    time: '19:00',
+    referee: 'Piotr Sędziowski',
+  },
+  {
+    id: 3,
+    round: '13. Kolejka',
+    date: 'Sobota, 14.11.2026',
+    league: 'I Liga Orlikowa (Dywizja A)',
+    homeTeamId: 5,
+    homeTeam: 'Błyskawica',
+    awayTeamId: 1,
+    awayTeam: 'FC Orły Warszawa',
+    pitch: 'Boisko nr 2 (Orlik Ursynów)',
+    address: 'al. Komisji Edukacji Narodowej 20',
+    time: '20:00',
+    referee: 'Marek Gwizdek',
+  },
+  {
+    id: 4,
+    round: '13. Kolejka',
+    date: 'Niedziela, 15.11.2026',
+    league: 'II Liga Orlikowa (Dywizja B)',
+    homeTeamId: 6,
+    homeTeam: 'KS Orły Mokotów',
+    awayTeamId: 7,
+    awayTeam: 'Młode Wilki',
+    pitch: 'Boisko nr 2 (Orlik Ursynów)',
+    address: 'al. Komisji Edukacji Narodowej 20',
+    time: '18:30',
+    referee: 'Tomasz Sprawiedliwy',
+  },
 ];
 
-const mockPitches: Pitch[] = [
-  { id: 1, name: 'Boisko 1 (Orlik Centrum)', surface: 'Sztuczna trawa' },
-  { id: 2, name: 'Boisko 2 (Arena Południe)', surface: 'Sztuczna trawa' },
-  { id: 3, name: 'Boisko 3 (Hala Balonowa)', surface: 'Pneumatyczna' },
-];
-
-const generateTimeSlots = (): string[] => {
-  const slots: string[] = [];
-  let currentMinutes = 13 * 60 + 30; // 13:30
-  const endMinutes = 21 * 60 + 30;   // 21:30
-
-  while (currentMinutes <= endMinutes) {
-    const hours = Math.floor(currentMinutes / 60);
-    const mins = currentMinutes % 60;
-    const formattedHours = String(hours).padStart(2, '0');
-    const formattedMins = String(mins).padStart(2, '0');
-    slots.push(`${formattedHours}:${formattedMins}`);
-    currentMinutes += 15;
-  }
-  return slots;
-};
-
-const availableTimeSlots = generateTimeSlots();
-
-const timeToMinutes = (timeStr: string): number => {
-  const [hours, minutes] = timeStr.split(':').map(Number);
-  return hours * 60 + minutes;
-};
-
-const initialMatches: MatchItem[] = [
-  // --- LIGA ID: 1 ---
-  { id: 101, leagueId: 1, matchday: 1, date: '2026-10-15', time: '18:00', pitchId: 1, teamA: 'FC Orły', teamB: 'Sparta Wwa', isManuallyEdited: false },
-  { id: 102, leagueId: 1, matchday: 1, date: '2026-10-15', time: '18:00', pitchId: 2, teamA: 'KS Tygrysy', teamB: 'Błyskawica', isManuallyEdited: false },
-  { id: 103, leagueId: 1, matchday: 1, date: '2026-10-15', time: '19:15', pitchId: 1, teamA: 'Wikingowie', teamB: 'Sokoły', isManuallyEdited: false },
-  
-  { id: 104, leagueId: 1, matchday: 2, date: '2026-10-22', time: '18:00', pitchId: 1, teamA: 'Sparta Wwa', teamB: 'KS Tygrysy', isManuallyEdited: false },
-  { id: 105, leagueId: 1, matchday: 2, date: '2026-10-22', time: '18:00', pitchId: 2, teamA: 'Sokoły', teamB: 'FC Orły', isManuallyEdited: false },
-  { id: 106, leagueId: 1, matchday: 2, date: '2026-10-22', time: '19:15', pitchId: 2, teamA: 'Błyskawica', teamB: 'Wikingowie', isManuallyEdited: false },
-
-  // --- LIGA ID: 2 ---
-  { id: 201, leagueId: 2, matchday: 1, date: '2026-10-16', time: '14:00', pitchId: 1, teamA: 'Młode Wilki', teamB: 'Husaria', isManuallyEdited: false },
-  { id: 202, leagueId: 2, matchday: 1, date: '2026-10-16', time: '15:15', pitchId: 1, teamA: 'Grom Wwa', teamB: 'Feniks', isManuallyEdited: false },
-  { id: 203, leagueId: 2, matchday: 1, date: '2026-10-16', time: '15:15', pitchId: 2, teamA: 'Tornado', teamB: 'Zjednoczeni', isManuallyEdited: false },
+const PITCHES = [
+  { name: 'Boisko nr 1 (Orlik Mokotów)', address: 'ul. Kazimierzowska 58' },
+  { name: 'Boisko nr 2 (Orlik Ursynów)', address: 'al. Komisji Edukacji Narodowej 20' },
+  { name: 'Boisko nr 3 (Arena Praga)', address: 'ul. Targowa 15' },
 ];
 
 export function ScheduleView() {
-  const [selectedLeagueId, setSelectedLeagueId] = useState<number>(1);
-  const [matches, setMatches] = useState<MatchItem[]>(initialMatches);
+  const { currentRole, canEdit, isPublicUser } = useUserRole();
+  const [matches, setMatches] = useState<MatchItem[]>(INITIAL_MATCHES);
+  const [selectedLeague, setSelectedLeague] = useState<string>('ALL');
+  const [teamFilter, setTeamFilter] = useState<string>('');
   const [isGenerating, setIsGenerating] = useState(false);
 
-  const [editingMatchId, setEditingMatchId] = useState<number | null>(null);
-  const [editDate, setEditDate] = useState<string>('');
-  const [editTime, setEditTime] = useState<string>('');
-  const [editPitchId, setEditPitchId] = useState<number>(1);
-
-  const currentLeague = mockLeagues.find(l => l.id === selectedLeagueId)!;
-  const leagueMatches = matches.filter(m => m.leagueId === selectedLeagueId);
-
-  const matchdays = Array.from(new Set(leagueMatches.map(m => m.matchday))).sort();
-
-  const handleGenerate = () => {
-    setIsGenerating(true);
-    setEditingMatchId(null);
-    setTimeout(() => {
-      setIsGenerating(false);
-    }, 1000);
+  const timeToMinutes = (timeStr: string) => {
+    const [hours, minutes] = timeStr.split(':').map(Number);
+    return hours * 60 + minutes;
   };
 
-  const startEdit = (match: MatchItem) => {
-    setEditingMatchId(match.id);
-    setEditDate(match.date);
-    setEditTime(match.time);
-    setEditPitchId(match.pitchId);
+  const collisions: string[] = [];
+  for (let i = 0; i < matches.length; i++) {
+    for (let j = i + 1; j < matches.length; j++) {
+      const m1 = matches[i];
+      const m2 = matches[j];
+      if (m1.date === m2.date && m1.pitch === m2.pitch) {
+        const diff = Math.abs(timeToMinutes(m1.time) - timeToMinutes(m2.time));
+        if (diff < 60) {
+          collisions.push(
+            `Kolizja na "${m1.pitch}" (${m1.date}): mecz ${m1.homeTeam} vs ${m1.awayTeam} (${m1.time}) nakłada się z meczem ${m2.homeTeam} vs ${m2.awayTeam} (${m2.time}). Wymagany odstęp min. 60 minut.`
+          );
+        }
+      }
+    }
+  }
+
+  const handleTimeChange = (id: number, newTime: string) => {
+    setMatches(matches.map((m) => (m.id === id ? { ...m, time: newTime } : m)));
   };
 
-  const saveEdit = (matchId: number) => {
-    setMatches(prev =>
-      prev.map(m =>
-        m.id === matchId
-          ? {
-              ...m,
-              date: editDate,
-              time: editTime,
-              pitchId: editPitchId,
-              isManuallyEdited: true,
-            }
+  const handlePitchChange = (id: number, newPitchName: string) => {
+    const foundPitch = PITCHES.find((p) => p.name === newPitchName);
+    setMatches(
+      matches.map((m) =>
+        m.id === id
+          ? { ...m, pitch: newPitchName, address: foundPitch?.address || m.address }
           : m
       )
     );
-    setEditingMatchId(null);
   };
 
-  const checkPitchConflict = (
-    matchId: number,
-    date: string,
-    time: string,
-    pitchId: number
-  ): ConflictStatus => {
-    const currentMins = timeToMinutes(time);
-    let hasWarning = false;
-    let warningMessage = '';
-
-    for (const other of matches) {
-      if (other.id === matchId || other.date !== date || other.pitchId !== pitchId) {
-        continue;
-      }
-
-      const otherMins = timeToMinutes(other.time);
-      const diff = Math.abs(currentMins - otherMins);
-
-      if (diff < 60) {
-        return {
-          type: 'error',
-          message: `Kolizja! Mecz trwa 50 min + przerwa. Nakłada się ze spotkaniem ${other.teamA} vs ${other.teamB} (${other.time}, odstęp: ${diff} min).`,
-        };
-      }
-
-      if (diff === 60) {
-        hasWarning = true;
-        warningMessage = `Uwaga (odstęp 1h): Możliwa kolizja ze spotkaniem ${other.teamA} vs ${other.teamB} (${other.time}) – brak buforu po 50 min gry i przerwie.`;
-      }
-    }
-
-    if (hasWarning) {
-      return { type: 'warning', message: warningMessage };
-    }
-
-    return { type: 'none', message: '' };
+  const handleRunSolver = () => {
+    setIsGenerating(true);
+    setTimeout(() => {
+      setMatches([
+        { ...matches[0], time: '18:00', pitch: PITCHES[0].name, address: PITCHES[0].address },
+        { ...matches[1], time: '19:15', pitch: PITCHES[0].name, address: PITCHES[0].address },
+        { ...matches[2], time: '20:30', pitch: PITCHES[1].name, address: PITCHES[1].address },
+        { ...matches[3], time: '18:30', pitch: PITCHES[2].name, address: PITCHES[2].address },
+      ]);
+      setIsGenerating(false);
+    }, 600);
   };
 
-  const getPitchName = (pitchId: number) => {
-    return mockPitches.find(p => p.id === pitchId)?.name || 'Nieznane boisko';
-  };
+  const filteredMatches = matches.filter((m) => {
+    const leagueMatch = selectedLeague === 'ALL' || m.league === selectedLeague;
+    const teamMatch =
+      !teamFilter.trim() ||
+      m.homeTeam.toLowerCase().includes(teamFilter.toLowerCase()) ||
+      m.awayTeam.toLowerCase().includes(teamFilter.toLowerCase());
+    return leagueMatch && teamMatch;
+  });
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-xl border border-gray-100 shadow-xs">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">Harmonogramowanie (Solver CSP)</h2>
-          <p className="text-sm text-gray-500 mt-1">
-            Automatyczne generowanie terminarza (mecz 50 min + przerwa, sloty co 15 min od 13:30).
+          <div className="flex items-center space-x-2">
+            <Calendar className="w-5 h-5 text-emerald-600" />
+            <h2 className="text-xl font-bold text-gray-900">
+              {canEdit
+                ? 'Generator i Zarządzanie Terminarzem (Solver CSP)'
+                : 'Oficjalny Terminarz Rozgrywek'}
+            </h2>
+          </div>
+          <p className="text-xs text-gray-500 mt-1">
+            {canEdit
+              ? 'Optymalizuj harmonogram gier przy użyciu Google OR-Tools lub ręcznie koryguj godziny i boiska.'
+              : 'Sprawdź daty, godziny oraz lokalizacje nadchodzących spotkań ligowych.'}
           </p>
         </div>
 
-        <div className="flex items-center space-x-2 bg-white p-1.5 rounded-xl border border-gray-200 shadow-sm">
-          <Layers className="w-4 h-4 text-emerald-600 ml-2" />
-          <span className="text-xs font-semibold text-gray-500 uppercase">Liga:</span>
-          <select
-            value={selectedLeagueId}
-            onChange={(e) => {
-              setSelectedLeagueId(Number(e.target.value));
-              setEditingMatchId(null);
-            }}
-            className="text-sm font-bold text-gray-800 bg-transparent py-1 pr-3 pl-1 outline-none cursor-pointer"
+        {canEdit && (
+          <button
+            onClick={handleRunSolver}
+            disabled={isGenerating}
+            className="bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400 text-white px-4 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center shadow-xs transition-colors cursor-pointer"
           >
-            {mockLeagues.map(league => (
-              <option key={league.id} value={league.id}>
-                [ID: {league.id}] {league.name}
-              </option>
+            <Play className="w-4 h-4 mr-1.5" />
+            {isGenerating ? 'Optymalizacja CP-SAT...' : 'Uruchom Solver CSP (Bezkolizyjny)'}
+          </button>
+        )}
+      </div>
+
+      {canEdit && (
+        <div
+          className={`p-4 rounded-xl border flex items-start space-x-3 ${
+            collisions.length > 0
+              ? 'bg-red-50 border-red-200 text-red-900'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+          }`}
+        >
+          {collisions.length > 0 ? (
+            <AlertTriangle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
+          ) : (
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
+          )}
+          <div className="text-xs space-y-1">
+            <p className="font-bold">
+              {collisions.length > 0
+                ? `Wykryto konflikty w terminarzu (${collisions.length})!`
+                : 'Harmonogram spełnia wszystkie więzy twarde (brak nakładania się meczów na boiskach).'}
+            </p>
+            {collisions.map((col, idx) => (
+              <p key={idx} className="text-red-700">
+                • {col}
+              </p>
             ))}
+          </div>
+        </div>
+      )}
+
+      <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="flex items-center space-x-2 w-full sm:w-auto">
+          <Filter className="w-4 h-4 text-gray-400" />
+          <span className="text-xs font-semibold text-gray-500">Liga:</span>
+          <select
+            value={selectedLeague}
+            onChange={(e) => setSelectedLeague(e.target.value)}
+            className="text-xs font-bold text-gray-800 bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 outline-none cursor-pointer"
+          >
+            <option value="ALL">Wszystkie ligi</option>
+            <option value="I Liga Orlikowa (Dywizja A)">I Liga Orlikowa (Dywizja A)</option>
+            <option value="II Liga Orlikowa (Dywizja B)">II Liga Orlikowa (Dywizja B)</option>
           </select>
+        </div>
+
+        <div className="w-full sm:w-64">
+          <input
+            type="text"
+            value={teamFilter}
+            onChange={(e) => setTeamFilter(e.target.value)}
+            placeholder="Filtruj po nazwie drużyny..."
+            className="w-full text-xs bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-emerald-500"
+          />
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        <div className="lg:col-span-1 space-y-6">
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-            <div className="px-5 py-4 border-b border-gray-100 bg-gray-50 flex items-center justify-between">
-              <div className="flex items-center">
-                <Settings className="w-5 h-5 text-gray-500 mr-2" />
-                <h3 className="font-semibold text-gray-800">Parametry Solvera</h3>
-              </div>
-              <span className="text-xs font-semibold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded">
-                ID Ligi: {currentLeague.id}
-              </span>
-            </div>
-            
-            <div className="p-5 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
-                  Drużyny w tej lidze ({currentLeague.teams.length})
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {currentLeague.teams.map(team => (
-                    <span 
-                      key={team} 
-                      className="text-xs bg-gray-100 text-gray-700 font-medium px-2.5 py-1 rounded-md border border-gray-200"
-                    >
-                      {team}
-                    </span>
-                  ))}
-                </div>
-              </div>
+      {!canEdit ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {filteredMatches.map((match) => {
+            const isAssignedReferee =
+              currentRole === 'referee' && match.referee === 'Piotr Sędziowski';
 
-              <div className="pt-2 border-t border-gray-100">
-                <label className="block text-sm font-medium text-gray-700 mb-1">Dostępne boiska w bazie</label>
-                <div className="space-y-1.5">
-                  {mockPitches.map(pitch => (
-                    <div key={pitch.id} className="text-xs text-gray-600 flex items-center bg-gray-50 px-3 py-1.5 rounded border border-gray-100">
-                      <MapPin className="w-3.5 h-3.5 text-emerald-600 mr-1.5 flex-shrink-0" />
-                      <span className="font-medium text-gray-800">{pitch.name}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 pt-1">
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">Start slotów</label>
-                  <input 
-                    type="text" 
-                    disabled 
-                    value="Od 13:30 (co 15m)" 
-                    className="w-full border border-gray-200 bg-gray-50 text-gray-600 rounded-lg px-2.5 py-1.5 text-xs" 
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">Czas meczu</label>
-                  <input 
-                    type="text" 
-                    disabled 
-                    value="50 min + przerwa" 
-                    className="w-full border border-gray-200 bg-gray-50 text-gray-600 rounded-lg px-2.5 py-1.5 text-xs" 
-                  />
-                </div>
-              </div>
-
-              <div className="pt-1">
-                <div className="bg-blue-50 text-blue-800 p-3 rounded-lg text-xs flex items-start border border-blue-100">
-                  <Info className="w-4 h-4 mr-2 flex-shrink-0 mt-0.5" />
-                  <p>
-                    <strong>Zasady kolizji boiska:</strong> Odstęp poniżej 60 min wywołuje czerwony błąd nałożenia spotkań. Odstęp równy 60 min wyświetla lekki alert o możliwym opóźnieniu.
-                  </p>
-                </div>
-              </div>
-
-              <button 
-                onClick={handleGenerate}
-                disabled={isGenerating}
-                className="w-full mt-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2.5 px-4 rounded-lg flex items-center justify-center transition-colors disabled:opacity-70 cursor-pointer"
-              >
-                {isGenerating ? (
-                  <span className="flex items-center">
-                    <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    Optymalizowanie dla Ligi #{currentLeague.id}...
-                  </span>
-                ) : (
-                  <span className="flex items-center">
-                    <Play className="w-4 h-4 mr-2" /> Generuj Terminarz CSP
-                  </span>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="lg:col-span-2 space-y-6">
-          {matchdays.map((day) => {
-            const dayMatches = leagueMatches.filter(m => m.matchday === day);
             return (
-              <div key={day} className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                <div className="bg-slate-800 px-5 py-3 flex justify-between items-center">
-                  <h3 className="font-bold text-white flex items-center">
-                    <CalendarDays className="w-5 h-5 mr-2 text-emerald-400" />
-                    Kolejka {day} — {currentLeague.name}
-                  </h3>
-                  <span className="text-slate-300 text-xs font-medium">
-                    Liczba spotkań: {dayMatches.length}
+              <div
+                key={match.id}
+                className={`bg-white rounded-xl border p-5 shadow-xs transition-all ${
+                  isAssignedReferee
+                    ? 'border-amber-400 ring-2 ring-amber-400/20'
+                    : 'border-gray-100'
+                }`}
+              >
+                <div className="flex items-center justify-between text-xs text-gray-500 pb-3 mb-4 border-b border-gray-100">
+                  <span className="font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
+                    {match.round} • {match.league}
                   </span>
+                  {isAssignedReferee && (
+                    <span className="font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full flex items-center">
+                      <UserCheck className="w-3.5 h-3.5 mr-1" /> Twój mecz do sędziowania
+                    </span>
+                  )}
                 </div>
-                
-                <div className="divide-y divide-gray-100">
-                  {dayMatches.map((match) => {
-                    const isEditing = editingMatchId === match.id;
-                    const conflict = checkPitchConflict(match.id, match.date, match.time, match.pitchId);
-                    const liveEditConflict = isEditing
-                      ? checkPitchConflict(match.id, editDate, editTime, editPitchId)
-                      : { type: 'none', message: '' };
 
-                    return (
-                      <div 
-                        key={match.id} 
-                        className={`p-4 sm:px-6 transition-colors ${
-                          conflict.type === 'error'
-                            ? 'bg-red-50/60'
-                            : conflict.type === 'warning'
-                            ? 'bg-amber-50/50'
-                            : isEditing
-                            ? 'bg-emerald-50/40'
-                            : 'hover:bg-gray-50'
-                        }`}
-                      >
-                        {!isEditing ? (
-                          <div className="space-y-2">
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                              <div className="flex flex-col space-y-1 min-w-[200px]">
-                                <div className="flex items-center space-x-2">
-                                  <span className="text-xs font-bold text-emerald-700 flex items-center bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                                    <Clock className="w-3 h-3 mr-1" /> {match.date} • {match.time}
-                                  </span>
-                                  {match.isManuallyEdited && (
-                                    <span className="text-[10px] font-semibold bg-indigo-100 text-indigo-800 px-1.5 py-0.5 rounded">
-                                      Zmieniono ręcznie
-                                    </span>
-                                  )}
-                                </div>
-                                <span className="text-xs text-gray-600 flex items-center pt-0.5">
-                                  <MapPin className="w-3.5 h-3.5 mr-1 text-gray-400" /> {getPitchName(match.pitchId)}
-                                </span>
-                              </div>
+                <div className="grid grid-cols-3 items-center text-center my-4">
+                  <Link
+                    to={`/teams/${match.homeTeamId}`}
+                    className="flex flex-col items-center space-y-1.5 group"
+                  >
+                    <div className="w-11 h-11 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center group-hover:bg-emerald-100 group-hover:text-emerald-700 transition-colors">
+                      <Shield className="w-6 h-6" />
+                    </div>
+                    <span className="text-xs sm:text-sm font-extrabold text-gray-900 group-hover:text-emerald-600">
+                      {match.homeTeam}
+                    </span>
+                  </Link>
 
-                              <div className="flex items-center justify-center space-x-3 flex-1">
-                                <span className="font-bold text-gray-900 w-2/5 text-right text-sm sm:text-base">{match.teamA}</span>
-                                <span className="px-2.5 py-1 bg-gray-100 text-gray-500 rounded text-xs font-bold">VS</span>
-                                <span className="font-bold text-gray-900 w-2/5 text-left text-sm sm:text-base">{match.teamB}</span>
-                              </div>
+                  <div className="flex flex-col items-center">
+                    <span className="text-lg font-black text-slate-800 bg-gray-100 px-3 py-1 rounded-lg border border-gray-200">
+                      {match.time}
+                    </span>
+                    <span className="text-[11px] text-gray-400 font-semibold mt-1">
+                      {match.date}
+                    </span>
+                  </div>
 
-                              <div className="flex justify-end">
-                                <button
-                                  onClick={() => startEdit(match)}
-                                  className="inline-flex items-center px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 hover:text-emerald-600 transition-colors shadow-xs cursor-pointer"
-                                  title="Ręczna zmiana terminu lub boiska"
-                                >
-                                  <Edit2 className="w-3.5 h-3.5 mr-1.5" />
-                                  Edytuj
-                                </button>
-                              </div>
-                            </div>
+                  <Link
+                    to={`/teams/${match.awayTeamId}`}
+                    className="flex flex-col items-center space-y-1.5 group"
+                  >
+                    <div className="w-11 h-11 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center group-hover:bg-blue-100 group-hover:text-blue-700 transition-colors">
+                      <Shield className="w-6 h-6" />
+                    </div>
+                    <span className="text-xs sm:text-sm font-extrabold text-gray-900 group-hover:text-blue-600">
+                      {match.awayTeam}
+                    </span>
+                  </Link>
+                </div>
 
-                            {conflict.type === 'error' && (
-                              <div className="text-xs text-red-700 bg-red-100/80 border border-red-200 px-3 py-1.5 rounded-lg font-medium flex items-center">
-                                <AlertCircle className="w-4 h-4 mr-1.5 flex-shrink-0 text-red-600" />
-                                {conflict.message}
-                              </div>
-                            )}
-                            {conflict.type === 'warning' && (
-                              <div className="text-xs text-amber-800 bg-amber-100/80 border border-amber-200 px-3 py-1.5 rounded-lg font-medium flex items-center">
-                                <AlertTriangle className="w-4 h-4 mr-1.5 flex-shrink-0 text-amber-600" />
-                                {conflict.message}
-                              </div>
-                            )}
-                          </div>
-                        ) : (
-                          <div className="space-y-4">
-                            <div className="flex items-center justify-between border-b border-emerald-100 pb-2">
-                              <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider">
-                                Ręczna edycja meczu: {match.teamA} vs {match.teamB}
-                              </span>
-                              <span className="text-xs text-gray-500">ID Meczu: #{match.id}</span>
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                              <div>
-                                <label className="block text-xs font-medium text-gray-600 mb-1">Data spotkania</label>
-                                <input
-                                  type="date"
-                                  value={editDate}
-                                  onChange={(e) => setEditDate(e.target.value)}
-                                  className="w-full border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs bg-white focus:ring-2 focus:ring-emerald-500 outline-none"
-                                />
-                              </div>
-
-                              <div>
-                                <label className="block text-xs font-medium text-gray-600 mb-1">Godzina (od 13:30 co 15 min)</label>
-                                <select
-                                  value={editTime}
-                                  onChange={(e) => setEditTime(e.target.value)}
-                                  className="w-full border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs bg-white focus:ring-2 focus:ring-emerald-500 outline-none"
-                                >
-                                  {availableTimeSlots.map(slot => (
-                                    <option key={slot} value={slot}>{slot}</option>
-                                  ))}
-                                </select>
-                              </div>
-
-                              <div>
-                                <label className="block text-xs font-medium text-gray-600 mb-1">Wybierz boisko z bazy</label>
-                                <select
-                                  value={editPitchId}
-                                  onChange={(e) => setEditPitchId(Number(e.target.value))}
-                                  className="w-full border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs bg-white focus:ring-2 focus:ring-emerald-500 outline-none"
-                                >
-                                  {mockPitches.map(pitch => (
-                                    <option key={pitch.id} value={pitch.id}>
-                                      {pitch.name}
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-                            </div>
-
-                            {liveEditConflict.type === 'error' && (
-                              <div className="text-xs text-red-700 bg-red-100 border border-red-200 px-3 py-2 rounded-lg font-medium flex items-center">
-                                <AlertCircle className="w-4 h-4 mr-1.5 flex-shrink-0 text-red-600" />
-                                {liveEditConflict.message}
-                              </div>
-                            )}
-                            {liveEditConflict.type === 'warning' && (
-                              <div className="text-xs text-amber-800 bg-amber-100 border border-amber-200 px-3 py-2 rounded-lg font-medium flex items-center">
-                                <AlertTriangle className="w-4 h-4 mr-1.5 flex-shrink-0 text-amber-600" />
-                                {liveEditConflict.message}
-                              </div>
-                            )}
-
-                            <div className="flex justify-end space-x-2 pt-1">
-                              <button
-                                onClick={() => setEditingMatchId(null)}
-                                className="inline-flex items-center px-3 py-1.5 text-xs font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 cursor-pointer"
-                              >
-                                <X className="w-3.5 h-3.5 mr-1" /> Anuluj
-                              </button>
-                              <button
-                                onClick={() => saveEdit(match.id)}
-                                className="inline-flex items-center px-3 py-1.5 text-xs font-medium text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 cursor-pointer"
-                              >
-                                <Check className="w-3.5 h-3.5 mr-1" /> Zapisz zmiany
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
+                <div className="pt-3 mt-4 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-gray-600 bg-gray-50/70 -mx-5 -mb-5 px-5 py-3 rounded-b-xl">
+                  <div className="flex items-center">
+                    <MapPin className="w-4 h-4 text-emerald-600 mr-1.5 flex-shrink-0" />
+                    <span>
+                      <strong>{match.pitch}</strong> ({match.address})
+                    </span>
+                  </div>
+                  {!isPublicUser && (
+                    <span className="text-gray-500">
+                      Sędzia: <strong>{match.referee}</strong>
+                    </span>
+                  )}
                 </div>
               </div>
             );
           })}
         </div>
+      ) : (
+        <div className="bg-white rounded-xl shadow-xs border border-gray-100 overflow-hidden">
+          <div className="px-6 py-4 border-b border-gray-100 bg-gray-50 flex items-center justify-between">
+            <span className="font-bold text-gray-800 text-sm flex items-center">
+              <Sparkles className="w-4 h-4 text-emerald-600 mr-2" />
+              Edytor Harmonogramu Organizatora (Human-in-the-loop)
+            </span>
+            <span className="text-xs text-gray-500">
+              Zmień godzinę lub boisko, aby przetestować detektor kolizji
+            </span>
+          </div>
 
-      </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-white border-b border-gray-100 text-gray-400 text-xs uppercase">
+                <tr>
+                  <th className="px-5 py-3 font-semibold">Data i Kolejka</th>
+                  <th className="px-5 py-3 font-semibold">Mecz</th>
+                  <th className="px-5 py-3 font-semibold">Godzina (Edycja)</th>
+                  <th className="px-5 py-3 font-semibold">Boisko (Edycja)</th>
+                  <th className="px-5 py-3 font-semibold">Sędzia</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {filteredMatches.map((match) => (
+                  <tr key={match.id} className="hover:bg-gray-50/70">
+                    <td className="px-5 py-4 text-xs">
+                      <p className="font-bold text-gray-900">{match.date}</p>
+                      <p className="text-gray-500">{match.league}</p>
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="flex items-center space-x-2 font-bold text-gray-900">
+                        <Link to={`/teams/${match.homeTeamId}`} className="hover:text-emerald-600">
+                          {match.homeTeam}
+                        </Link>
+                        <span className="text-gray-400 font-normal">vs</span>
+                        <Link to={`/teams/${match.awayTeamId}`} className="hover:text-emerald-600">
+                          {match.awayTeam}
+                        </Link>
+                      </div>
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="flex items-center space-x-1.5">
+                        <Clock className="w-4 h-4 text-emerald-600" />
+                        <input
+                          type="time"
+                          value={match.time}
+                          onChange={(e) => handleTimeChange(match.id, e.target.value)}
+                          className="border border-gray-300 rounded-lg px-2.5 py-1 text-xs font-bold text-gray-800 focus:ring-2 focus:ring-emerald-500 outline-none"
+                        />
+                      </div>
+                    </td>
+                    <td className="px-5 py-4">
+                      <select
+                        value={match.pitch}
+                        onChange={(e) => handlePitchChange(match.id, e.target.value)}
+                        className="border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-gray-800 focus:ring-2 focus:ring-emerald-500 outline-none"
+                      >
+                        {PITCHES.map((p) => (
+                          <option key={p.name} value={p.name}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="px-5 py-4 text-xs font-semibold text-gray-700">
+                      {match.referee}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,27 +1,30 @@
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { DashboardLayout } from './components/DashboardLayout';
-import { DashboardHome } from './views/DashboardHome'; 
-import { AnomaliesView } from './views/AnomaliesView';
+import { DashboardHome } from './views/DashboardHome';
 import { ScheduleView } from './views/ScheduleView';
 import { RankingsView } from './views/RankingsView';
-import { NewsView } from './views/NewsView';
+import { AnomaliesView } from './views/AnomaliesView';
 import { RefereesView } from './views/RefereesView';
+import { NewsView } from './views/NewsView';
+import { TeamProfileView } from './views/TeamProfileView';
+import { PlayerProfileView } from './views/PlayerProfileView';
 
 function App() {
   return (
-    <Router>
+    <BrowserRouter>
       <Routes>
-        <Route path="/" element={<DashboardLayout />}>
-          <Route index element={<DashboardHome />} />
-          <Route path="schedule" element={<ScheduleView />} />
-          <Route path="rankings" element={<RankingsView />} />
-          <Route path="news" element={<NewsView />} />
-          <Route path="anomalies" element={<AnomaliesView />} />
-          
-          <Route path="referees" element={<RefereesView />} />
+        <Route element={<DashboardLayout />}>
+          <Route path="/" element={<DashboardHome />} />
+          <Route path="/schedule" element={<ScheduleView />} />
+          <Route path="/rankings" element={<RankingsView />} />
+          <Route path="/anomalies" element={<AnomaliesView />} />
+          <Route path="/referees" element={<RefereesView />} />
+          <Route path="/news" element={<NewsView />} />
+          <Route path="/teams/:id" element={<TeamProfileView />} />
+          <Route path="/players/:id" element={<PlayerProfileView />} />
         </Route>
       </Routes>
-    </Router>
+    </BrowserRouter>
   );
 }
 

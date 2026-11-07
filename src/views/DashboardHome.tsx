@@ -1,231 +1,226 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
 import { 
-  Calendar, 
-  AlertTriangle, 
-  ShieldAlert, 
-  FileText, 
-  ArrowUpRight, 
   Trophy, 
+  Calendar, 
+  ShieldAlert, 
+  Users, 
+  FileText, 
+  ArrowRight, 
   Flame, 
-  CheckCircle2,
-  Clock
+  MapPin, 
+  Clock,
+  Shield,
+  Sparkles,
+  CheckCircle2
 } from 'lucide-react';
+import { useUserRole } from '../components/DashboardLayout';
+import { TEAMS_DB, PLAYERS_DB } from '../data/mockDatabase';
 
 export function DashboardHome() {
-  const stats = [
-    {
-      name: 'Mecze do rozegrania',
-      value: '24',
-      subtext: 'Terminarz zoptymalizowany',
-      icon: Calendar,
-      color: 'text-emerald-600',
-      bg: 'bg-emerald-50',
-      borderHover: 'hover:border-emerald-300',
-      path: '/schedule',
-    },
-    {
-      name: 'Podejrzani gracze',
-      value: '2',
-      subtext: 'Wymaga weryfikacji',
-      icon: AlertTriangle,
-      color: 'text-amber-600',
-      bg: 'bg-amber-50',
-      borderHover: 'hover:border-amber-300',
-      path: '/anomalies',
-    },
-    {
-      name: 'Mecze podw. ryzyka',
-      value: '1',
-      subtext: 'Brak obsady sędziowskiej',
-      icon: ShieldAlert,
-      color: 'text-red-600',
-      bg: 'bg-red-50',
-      borderHover: 'hover:border-red-300',
-      path: '/referees',
-    },
-    {
-      name: 'Wygenerowane relacje',
-      value: '12',
-      subtext: 'Ostatnia: 2h temu',
-      icon: FileText,
-      color: 'text-blue-600',
-      bg: 'bg-blue-50',
-      borderHover: 'hover:border-blue-300',
-      path: '/news',
-    },
-  ];
+  const { isPublicUser, currentRole } = useUserRole();
 
-  const recentAlerts = [
-    {
-      id: 1,
-      type: 'anomaly',
-      title: 'Anomalia statystyczna: Kamil "Snajper" B. (Błyskawica)',
-      description: 'Zdobył 5 goli i 2 asysty w 25 minut przeciwko liderowi (średnia historyczna: 0.2 gola/mecz).',
-      time: '15 min temu',
-      path: '/anomalies',
-      badge: 'Wykrywanie Anomalii',
-      badgeColor: 'bg-amber-100 text-amber-800',
-    },
-    {
-      id: 2,
-      type: 'referee',
-      title: 'Mecz podwyższonego ryzyka: FC Orły vs Sparta Wwa',
-      description: 'Wysoki indeks konfliktu (88°) oraz walka o 1. miejsce w I Lidze. Wymagany sędzia z licencją PRO.',
-      time: '1 godz. temu',
-      path: '/referees',
-      badge: 'Obsada Sędziowska',
-      badgeColor: 'bg-red-100 text-red-800',
-    },
-    {
-      id: 3,
-      type: 'news',
-      title: 'Nowy protokół od sędziego (Szymon M.) czeka na publikację',
-      description: 'Dodano notatki o bramce z rzutu wolnego. Gotowe do wygenerowania relacji AI.',
-      time: '2 godz. temu',
-      path: '/news',
-      badge: 'Generator Relacji',
-      badgeColor: 'bg-blue-100 text-blue-800',
-    },
-  ];
+  const topTeams = [...TEAMS_DB]
+    .filter((t) => t.leagueId === 1)
+    .sort((a, b) => b.w * 3 + b.d - (a.w * 3 + a.d))
+    .slice(0, 4);
+
+  const topScorers = [...PLAYERS_DB]
+    .sort((a, b) => b.stats.goals - a.stats.goals)
+    .slice(0, 3);
+
+  if (isPublicUser) {
+    return (
+      <div className="space-y-6">
+        <div className="bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 rounded-2xl p-6 sm:p-8 text-white shadow-md">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="space-y-2 max-w-xl">
+              <span className="inline-flex items-center text-xs font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-3 py-1 rounded-full">
+                <Flame className="w-3.5 h-3.5 mr-1.5 text-amber-400" /> Sezon Jesień 2026 • Strefa Kibica
+              </span>
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+                Oficjalne Centrum Rozgrywek Orlikowych
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Śledź na bieżąco tabele ligowe, terminarz nadchodzących kolejek, statystyki zawodników oraz pomeczowe relacje prasowe.
+              </p>
+            </div>
+
+            <div className="bg-white/10 backdrop-blur-xs border border-white/15 rounded-xl p-4 min-w-[280px]">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-300 mb-2">
+                Hit Nadchodzącej 13. Kolejki
+              </p>
+              <div className="flex items-center justify-between text-sm font-extrabold">
+                <Link to="/teams/1" className="hover:text-emerald-300">
+                  FC Orły Wwa
+                </Link>
+                <span className="text-xs bg-emerald-600 px-2 py-0.5 rounded text-white mx-2">
+                  VS
+                </span>
+                <Link to="/teams/3" className="hover:text-emerald-300">
+                  KS Tygrysy
+                </Link>
+              </div>
+              <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-300">
+                <span className="flex items-center">
+                  <Clock className="w-3.5 h-3.5 mr-1 text-emerald-400" /> Sobota, 18:00
+                </span>
+                <span className="flex items-center">
+                  <MapPin className="w-3.5 h-3.5 mr-1 text-emerald-400" /> Orlik Mokotów
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 bg-white rounded-xl border border-gray-100 shadow-xs overflow-hidden">
+            <div className="px-6 py-4 border-b border-gray-100 bg-gray-50 flex items-center justify-between">
+              <h3 className="font-bold text-gray-800 text-sm flex items-center">
+                <Trophy className="w-4 h-4 text-emerald-600 mr-2" />
+                Czołówka I Ligi Orlikowej
+              </h3>
+              <Link
+                to="/rankings"
+                className="text-xs font-bold text-emerald-600 hover:text-emerald-700 flex items-center"
+              >
+                Pełna tabela <ArrowRight className="w-3.5 h-3.5 ml-1" />
+              </Link>
+            </div>
+            <div className="divide-y divide-gray-100">
+              {topTeams.map((team, idx) => (
+                <div
+                  key={team.id}
+                  className="px-6 py-3.5 flex items-center justify-between hover:bg-gray-50/80"
+                >
+                  <div className="flex items-center space-x-3">
+                    <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center">
+                      {idx + 1}
+                    </span>
+                    <Shield className="w-4 h-4 text-gray-400" />
+                    <Link
+                      to={`/teams/${team.id}`}
+                      className="text-sm font-bold text-gray-900 hover:text-emerald-600"
+                    >
+                      {team.name}
+                    </Link>
+                  </div>
+                  <div className="flex items-center space-x-4 text-xs">
+                    <span className="text-gray-500">
+                      Bilans: {team.goalsFor}:{team.goalsAgainst}
+                    </span>
+                    <span className="font-extrabold text-gray-900 bg-gray-100 px-2.5 py-1 rounded-lg">
+                      {team.w * 3 + team.d} pkt
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl border border-gray-100 shadow-xs overflow-hidden">
+            <div className="px-6 py-4 border-b border-gray-100 bg-gray-50 flex items-center justify-between">
+              <h3 className="font-bold text-gray-800 text-sm">Najlepsi Strzelcy Ligi</h3>
+              <span className="text-xs text-gray-400">Gole</span>
+            </div>
+            <div className="divide-y divide-gray-100">
+              {topScorers.map((player, idx) => (
+                <Link
+                  key={player.id}
+                  to={`/players/${player.id}`}
+                  className="px-6 py-3.5 flex items-center justify-between hover:bg-emerald-50/40 transition-colors"
+                >
+                  <div>
+                    <p className="text-sm font-bold text-gray-900">
+                      {idx + 1}. {player.firstName} {player.lastName}
+                    </p>
+                    <p className="text-xs text-gray-500">{player.teamName}</p>
+                  </div>
+                  <span className="text-base font-extrabold text-emerald-600 bg-emerald-50 px-3 py-1 rounded-lg">
+                    {player.stats.goals}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">Podsumowanie Sezonu</h2>
-          
+          <span className="inline-flex items-center text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md mb-2">
+            <Sparkles className="w-3.5 h-3.5 mr-1" /> Aktywny System Wspomagania Decyzji (DSS)
+          </span>
+          <h2 className="text-xl font-bold text-gray-900">
+            {currentRole === 'referee'
+              ? 'Panel Sędziego – Twoje Mecze i Protokoły'
+              : 'Pulpit Zarządczy Organizatora Ligi'}
+          </h2>
+          <p className="text-xs text-gray-500 mt-1">
+            Zintegrowany podgląd modułów optymalizacyjnych CSP, rankingów ELO oraz detekcji anomalii.
+          </p>
         </div>
-        <Link 
-          to="/rankings" 
-          className="inline-flex items-center px-4 py-2 bg-white border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 hover:text-emerald-600 transition-colors shadow-sm"
+        <div className="flex items-center space-x-2 text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-2 rounded-xl border border-emerald-200">
+          <CheckCircle2 className="w-4 h-4" />
+          <span>Modele AI gotowe do pracy</span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Link
+          to="/schedule"
+          className="bg-white p-5 rounded-xl border border-gray-100 shadow-xs hover:border-emerald-500 transition-all group"
         >
-          <Trophy className="w-4 h-4 mr-2 text-amber-500" />
-          Zobacz Tabelę i ELO
-          <ArrowUpRight className="w-4 h-4 ml-1 text-gray-400" />
+          <Calendar className="w-6 h-6 text-emerald-600 mb-3" />
+          <h3 className="font-bold text-gray-900 group-hover:text-emerald-600">
+            Terminarz (Solver CSP)
+          </h3>
+          <p className="text-xs text-gray-500 mt-1">
+            Układanie harmonogramu bez kolizji boisk i sędziów.
+          </p>
         </Link>
-      </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-        {stats.map((stat) => {
-          const Icon = stat.icon;
-          return (
-            <Link
-              key={stat.name}
-              to={stat.path}
-              className={`group bg-white p-6 rounded-xl shadow-sm border border-gray-100 ${stat.borderHover} hover:shadow-md transition-all duration-200 flex flex-col justify-between relative overflow-hidden`}
-            >
-              <div className="flex justify-between items-start">
-                <div>
-                  <p className="text-sm font-medium text-gray-500 group-hover:text-gray-700 transition-colors">
-                    {stat.name}
-                  </p>
-                  <p className="text-3xl font-bold text-gray-900 mt-2">{stat.value}</p>
-                </div>
-                <div className={`p-3 rounded-lg ${stat.bg} ${stat.color} group-hover:scale-110 transition-transform`}>
-                  <Icon className="w-6 h-6" />
-                </div>
-              </div>
+        <Link
+          to="/rankings"
+          className="bg-white p-5 rounded-xl border border-gray-100 shadow-xs hover:border-emerald-500 transition-all group"
+        >
+          <Trophy className="w-6 h-6 text-amber-500 mb-3" />
+          <h3 className="font-bold text-gray-900 group-hover:text-emerald-600">
+            Tabele i Ranking ELO
+          </h3>
+          <p className="text-xs text-gray-500 mt-1">
+            Porównanie siły drużyn między dywizjami i predyktor szans.
+          </p>
+        </Link>
 
-              <div className="mt-4 pt-3 border-t border-gray-50 flex items-center justify-between">
-                <span className="text-xs font-medium text-gray-500 flex items-center">
-                  {stat.subtext}
-                </span>
-                <span className="text-xs font-semibold text-gray-400 group-hover:text-gray-900 flex items-center transition-colors">
-                  Otwórz
-                  <ArrowUpRight className="w-3.5 h-3.5 ml-0.5 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
-                </span>
-              </div>
-            </Link>
-          );
-        })}
-      </div>
+        <Link
+          to="/anomalies"
+          className="bg-white p-5 rounded-xl border border-gray-100 shadow-xs hover:border-emerald-500 transition-all group"
+        >
+          <ShieldAlert className="w-6 h-6 text-red-500 mb-3" />
+          <h3 className="font-bold text-gray-900 group-hover:text-emerald-600">
+            Wykrywanie Anomalii
+          </h3>
+          <p className="text-xs text-gray-500 mt-1">
+            1 flaga (Isolation Forest) wymaga weryfikacji organizatora.
+          </p>
+        </Link>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-          <div className="px-6 py-4 border-b border-gray-100 bg-gray-50 flex items-center justify-between">
-            <h3 className="font-semibold text-gray-800 flex items-center">
-              <Flame className="w-5 h-5 text-amber-500 mr-2" />
-              Ostatnie zdarzenia wymagające uwagi
-            </h3>
-            
-          </div>
-
-          <div className="divide-y divide-gray-100">
-            {recentAlerts.map((alert) => (
-              <Link
-                key={alert.id}
-                to={alert.path}
-                className="block p-5 hover:bg-gray-50 transition-colors group"
-              >
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${alert.badgeColor}`}>
-                    {alert.badge}
-                  </span>
-                  <span className="text-xs text-gray-400 flex items-center">
-                    <Clock className="w-3 h-3 mr-1" />
-                    {alert.time}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <div className="pr-4">
-                    <h4 className="text-sm font-bold text-gray-900 group-hover:text-emerald-600 transition-colors">
-                      {alert.title}
-                    </h4>
-                    <p className="text-xs text-gray-600 mt-1">
-                      {alert.description}
-                    </p>
-                  </div>
-                  <ArrowUpRight className="w-5 h-5 text-gray-300 group-hover:text-emerald-600 flex-shrink-0 transition-colors" />
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden flex flex-col justify-between">
-          <div>
-            <div className="px-6 py-4 border-b border-gray-100 bg-gray-50">
-              <h3 className="font-semibold text-gray-800">Status Modułów AI</h3>
-            </div>
-            <div className="p-5 space-y-4">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-600 flex items-center">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500 mr-2" />
-                  Solver CSP (OR-Tools)
-                </span>
-                <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-1 rounded">Gotowy</span>
-              </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-600 flex items-center">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500 mr-2" />
-                  Silnik ELO & Predykcji
-                </span>
-                <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-1 rounded">Aktywny</span>
-              </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-600 flex items-center">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500 mr-2" />
-                  Detektor Anomalii (Sklearn)
-                </span>
-                <span className="text-xs font-semibold text-amber-700 bg-amber-50 px-2 py-1 rounded">2 alerty</span>
-              </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-600 flex items-center">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500 mr-2" />
-                  System Ekspercki Sędziów
-                </span>
-                <span className="text-xs font-semibold text-red-700 bg-red-50 px-2 py-1 rounded">1 brak</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="p-5 bg-slate-50 border-t border-gray-100">
-
-          </div>
-        </div>
-
+        <Link
+          to="/news"
+          className="bg-white p-5 rounded-xl border border-gray-100 shadow-xs hover:border-emerald-500 transition-all group"
+        >
+          <FileText className="w-6 h-6 text-blue-600 mb-3" />
+          <h3 className="font-bold text-gray-900 group-hover:text-emerald-600">
+            Relacje z Meczów (LLM)
+          </h3>
+          <p className="text-xs text-gray-500 mt-1">
+            Redakcja i publikacja pomeczowych podsumowań AI.
+          </p>
+        </Link>
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { 
   Trophy, 
   Calendar, 
@@ -13,7 +13,9 @@ import {
   Shield,
   User,
   KeyRound,
-  ChevronRight
+  ChevronRight,
+  Lock,
+  Eye
 } from 'lucide-react';
 import { 
   TEAMS_DB, 
@@ -22,24 +24,73 @@ import {
   type UserRole 
 } from '../data/mockDatabase';
 
+interface RoleContextType {
+  currentRole: UserRole;
+  canEdit: boolean;
+  isPublicUser: boolean;
+}
+
+export function useUserRole() {
+  return useOutletContext<RoleContextType>();
+}
+
 export function DashboardLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
-  const [currentRole, setCurrentRole] = useState<UserRole>('organizer');
+  const [currentRole, setCurrentRole] = useState<UserRole>('guest');
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
 
   const location = useLocation();
   const navigate = useNavigate();
   const searchContainerRef = useRef<HTMLDivElement>(null);
 
-  const navigation = [
-    { name: 'Podsumowanie', href: '/', icon: LayoutDashboard },
-    { name: 'Terminarz (CSP)', href: '/schedule', icon: Calendar },
-    { name: 'Rankingi i ELO', href: '/rankings', icon: Trophy },
-    { name: 'Wykrywanie Anomalii', href: '/anomalies', icon: ShieldAlert },
-    { name: 'Obsada Sędziowska', href: '/referees', icon: Users },
-    { name: 'Relacje z Meczów', href: '/news', icon: FileText },
+  const isPublicUser = currentRole === 'guest' || currentRole === 'fan';
+  const canEdit = currentRole === 'organizer' || currentRole === 'admin';
+
+  // Definicja nawigacji z przypisaniem dozwolonych ról
+  const allNavigation = [
+    { 
+      name: isPublicUser ? 'Strona Główna Ligi' : 'Podsumowanie', 
+      href: '/', 
+      icon: LayoutDashboard,
+      allowedRoles: ['guest', 'fan', 'referee', 'organizer', 'admin'] as UserRole[]
+    },
+    { 
+      name: isPublicUser ? 'Terminarz Rozgrywek' : 'Terminarz (CSP)', 
+      href: '/schedule', 
+      icon: Calendar,
+      allowedRoles: ['guest', 'fan', 'referee', 'organizer', 'admin'] as UserRole[]
+    },
+    { 
+      name: 'Tabele i Rankingi', 
+      href: '/rankings', 
+      icon: Trophy,
+      allowedRoles: ['guest', 'fan', 'referee', 'organizer', 'admin'] as UserRole[]
+    },
+    { 
+      name: 'Relacje z Meczów', 
+      href: '/news', 
+      icon: FileText,
+      allowedRoles: ['guest', 'fan', 'referee', 'organizer', 'admin'] as UserRole[]
+    },
+    { 
+      name: 'Obsada Sędziowska', 
+      href: '/referees', 
+      icon: Users,
+      allowedRoles: ['referee', 'organizer', 'admin'] as UserRole[]
+    },
+    { 
+      name: 'Wykrywanie Anomalii', 
+      href: '/anomalies', 
+      icon: ShieldAlert,
+      allowedRoles: ['organizer', 'admin'] as UserRole[]
+    },
   ];
+
+  const visibleNavigation = allNavigation.filter((item) =>
+    item.allowedRoles.includes(currentRole)
+  );
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -117,14 +168,14 @@ export function DashboardLayout() {
 
           <div className="px-4 py-6 space-y-1">
             <p className="px-2 text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
-              Moduły Główne
+              {isPublicUser ? 'Strefa Kibica' : 'Moduły Systemowe'}
             </p>
-            {navigation.map((item) => {
+            {visibleNavigation.map((item) => {
               const isActive = location.pathname === item.href;
               const Icon = item.icon;
               return (
                 <Link
-                  key={item.name}
+                  key={item.href}
                   to={item.href}
                   onClick={() => setSidebarOpen(false)}
                   className={`flex items-center px-3 py-2.5 text-sm font-medium rounded-lg transition-colors ${
@@ -177,6 +228,11 @@ export function DashboardLayout() {
               <KeyRound className="w-3.5 h-3.5 mr-1.5 text-emerald-400" />
               Poziom uprawnień: {activeRoleObj.level}/5
             </span>
+            {isPublicUser && (
+              <span className="inline-flex items-center text-[10px] bg-slate-700 text-slate-300 px-1.5 py-0.5 rounded">
+                <Eye className="w-3 h-3 mr-1" /> Odczyt
+              </span>
+            )}
           </div>
           <p className="text-[11px] text-slate-400 leading-relaxed">
             {activeRoleObj.description}
@@ -198,7 +254,7 @@ export function DashboardLayout() {
                   <Menu className="w-6 h-6" />
                 </button>
                 <h1 className="text-base sm:text-lg font-bold text-gray-800 truncate">
-                  System Zarządzania Ligą
+                  {isPublicUser ? 'Portal Rozgrywek Piłkarskich' : 'System Zarządzania Ligą'}
                 </h1>
               </div>
             </div>
@@ -307,16 +363,16 @@ export function DashboardLayout() {
 
             {/* Wybór Roli */}
             <div className="flex items-center justify-end space-x-3">
-              <div className="flex items-center space-x-1.5 bg-gray-50 px-2.5 py-1 rounded-xl border border-gray-200">
-                <KeyRound className="w-3.5 h-3.5 text-emerald-600" />
-                <span className="text-[11px] font-semibold text-gray-500">Rola:</span>
+              <div className={`flex items-center space-x-1.5 px-2.5 py-1 rounded-xl border ${activeRoleObj.badgeColor}`}>
+                <KeyRound className="w-3.5 h-3.5" />
+                <span className="text-[11px] font-semibold">Widok roli:</span>
                 <select
                   value={currentRole}
                   onChange={(e) => setCurrentRole(e.target.value as UserRole)}
-                  className="text-xs font-bold text-gray-800 bg-transparent outline-none cursor-pointer"
+                  className="text-xs font-bold bg-transparent outline-none cursor-pointer"
                 >
                   {ROLES_HIERARCHY.map((role) => (
-                    <option key={role.id} value={role.id}>
+                    <option key={role.id} value={role.id} className="text-gray-900 bg-white">
                       {role.level}. {role.label}
                     </option>
                   ))}
@@ -327,10 +383,28 @@ export function DashboardLayout() {
           </div>
         </header>
 
-        {/* Tutaj React Router wstawia aktywną podstronę */}
+        {/* Główna zawartość z przekazaniem roli przez Outlet Context */}
         <main className="flex-1 p-6 overflow-y-auto">
-          <Outlet />
+          <Outlet context={{ currentRole, canEdit, isPublicUser } satisfies RoleContextType} />
         </main>
+
+        {/* Pasek Polityki Prywatności / RODO widoczny dla roli 1. Gość (Rozdział 5.2 pracy) */}
+        {currentRole === 'guest' && !privacyAccepted && (
+          <div className="bg-slate-900 text-white px-6 py-3.5 border-t border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-4 z-40">
+            <div className="flex items-center space-x-3 text-xs">
+              <Lock className="w-5 h-5 text-emerald-400 flex-shrink-0" />
+              <p className="text-slate-200 leading-relaxed">
+                <strong>Polityka Prywatności i RODO (Tryb Gościa):</strong> Korzystasz z publicznego widoku rozgrywek jako użytkownik niezalogowany. Dane biometryczne oraz statystyki zawodników są przetwarzane za zgodą uczestników ligi wyłącznie w celach sportowych i badawczych (Google Analytics).
+              </p>
+            </div>
+            <button
+              onClick={() => setPrivacyAccepted(true)}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-lg whitespace-nowrap cursor-pointer transition-colors"
+            >
+              Akceptuję politykę
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
