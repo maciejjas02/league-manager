@@ -1,4 +1,4 @@
-export type UserRole = 'guest' | 'fan' | 'referee' | 'organizer' | 'admin';
+export type UserRole = 'guest' | 'fan' | 'referee' | 'club_owner' | 'organizer' | 'admin';
 
 export interface RoleDefinition {
   id: UserRole;
@@ -12,16 +12,16 @@ export const ROLES_HIERARCHY: RoleDefinition[] = [
   {
     id: 'guest',
     level: 1,
-    label: 'Gość',
+    label: 'Gość (Niezalogowany)',
     badgeColor: 'bg-gray-100 text-gray-700 border-gray-200',
-    description: 'Przeglądanie tabel, terminarza, profili drużyn i zawodników oraz polityki prywatności.',
+    description: 'Przeglądanie tabel, terminarza i wyników (z anonimizacją danych wrażliwych RODO).',
   },
   {
     id: 'fan',
     level: 2,
     label: 'Kibic',
     badgeColor: 'bg-blue-50 text-blue-700 border-blue-200',
-    description: 'Obserwowanie ulubionych klubów, udział w ankietach pomeczowych i symulatorze szans.',
+    description: 'Śledzenie ulubionego klubu, pełny wgląd w statystyki graczy oraz głosowanie na MVP.',
   },
   {
     id: 'referee',
@@ -31,11 +31,18 @@ export const ROLES_HIERARCHY: RoleDefinition[] = [
     description: 'Wprowadzanie wyników, strzelców, kartek oraz notatek boiskowych do generatora AI.',
   },
   {
+    id: 'club_owner',
+    level: 4,
+    label: 'Właściciel Klubu',
+    badgeColor: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    description: 'Zarządzanie kadrą klubu oraz dyspozycyjnością drużyny.',
+  },
+  {
     id: 'organizer',
     level: 4,
     label: 'Organizator Ligi',
     badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    description: 'Generowanie i ręczna edycja terminarza, obsada sędziów, zarządzanie profilami klubów i korekta relacji AI.',
+    description: 'Zarządzanie terminarzem CSP, kary punktowe, walkowery, zawieszenia graczy i redakcja AI.',
   },
   {
     id: 'admin',
@@ -60,6 +67,8 @@ export interface TeamProfile {
   l: number;
   goalsFor: number;
   goalsAgainst: number;
+  penaltyPoints?: number;
+  penaltyReason?: string;
   form: ('W' | 'R' | 'P')[];
   managerDescription: string;
   achievements: string[];
@@ -80,6 +89,8 @@ export interface PlayerProfile {
   weightKg: number;
   preferredFoot: 'Prawa' | 'Lewa' | 'Obunożny';
   photoUrl?: string;
+  suspendedMatches: number;
+  suspensionReason?: string;
   stats: {
     matches: number;
     minutes: number;
@@ -108,6 +119,7 @@ export const TEAMS_DB: TeamProfile[] = [
     l: 1,
     goalsFor: 34,
     goalsAgainst: 12,
+    penaltyPoints: 0,
     form: ['W', 'W', 'R', 'W', 'W'],
     managerDescription:
       'Jeden z najbardziej utytułowanych zespołów w historii rozgrywek. Drużyna słynie z wysokiego pressingu, świetnej organizacji gry w defensywie oraz zabójczych stałych fragmentów gry.',
@@ -132,6 +144,7 @@ export const TEAMS_DB: TeamProfile[] = [
     l: 1,
     goalsFor: 28,
     goalsAgainst: 14,
+    penaltyPoints: 0,
     form: ['R', 'W', 'W', 'P', 'W'],
     managerDescription:
       'Zespół o niezwykle walecznym charakterze, regularnie bijący się o podium I Ligi. Ich mecze z FC Orłami to tradycyjne derby elektryzujące całą ligę.',
@@ -155,6 +168,7 @@ export const TEAMS_DB: TeamProfile[] = [
     l: 4,
     goalsFor: 22,
     goalsAgainst: 19,
+    penaltyPoints: 0,
     form: ['W', 'W', 'P', 'W', 'R'],
     managerDescription:
       'Drużyna oparta na szybkich skrzydłowych i grze z kontrataku. W obecnym sezonie zanotowali największy skok w rankingu ELO wśród zespołów środka tabeli.',
@@ -175,6 +189,7 @@ export const TEAMS_DB: TeamProfile[] = [
     l: 5,
     goalsFor: 20,
     goalsAgainst: 21,
+    penaltyPoints: 0,
     form: ['W', 'P', 'R', 'W', 'P'],
     managerDescription:
       'Połączenie dwóch dawnych ekip osiedlowych. Zespół stawia na techniczną piłkę i duży udział zawodników poniżej 23. roku życia.',
@@ -195,6 +210,8 @@ export const TEAMS_DB: TeamProfile[] = [
     l: 8,
     goalsFor: 14,
     goalsAgainst: 27,
+    penaltyPoints: 2,
+    penaltyReason: 'Kara regulaminowa (-2 pkt za nieterminowe zgłoszenie kadry)',
     form: ['P', 'W', 'P', 'P', 'P'],
     managerDescription:
       'Walcząca o utrzymanie w najwyższej klasie rozgrywkowej ekipa z Południa. Słynie z nieprzewidywalnych wyników i częstych rotacji w składzie.',
@@ -215,6 +232,7 @@ export const TEAMS_DB: TeamProfile[] = [
     l: 2,
     goalsFor: 31,
     goalsAgainst: 15,
+    penaltyPoints: 0,
     form: ['W', 'W', 'R', 'W', 'P'],
     managerDescription:
       'Ambitny projekt z II Ligi, którego głównym celem menedżerskim na ten sezon jest bezpośredni awans do I Ligi Orlikowej.',
@@ -235,6 +253,7 @@ export const TEAMS_DB: TeamProfile[] = [
     l: 1,
     goalsFor: 38,
     goalsAgainst: 11,
+    penaltyPoints: 0,
     form: ['W', 'W', 'W', 'W', 'R'],
     managerDescription:
       'Dominatorzy rozgrywek II Ligi. Najbardziej bramkostrzelna ofensywa całych rozgrywek oparta na zgranej grupie znajomych ze studiów.',
@@ -257,7 +276,7 @@ export const PLAYERS_DB: PlayerProfile[] = [
     heightCm: 184,
     weightKg: 79,
     preferredFoot: 'Prawa',
-    // brak photoUrl -> domyślny avatar
+    suspendedMatches: 0,
     stats: {
       matches: 12,
       minutes: 560,
@@ -281,6 +300,7 @@ export const PLAYERS_DB: PlayerProfile[] = [
     heightCm: 177,
     weightKg: 72,
     preferredFoot: 'Lewa',
+    suspendedMatches: 0,
     stats: {
       matches: 12,
       minutes: 540,
@@ -304,6 +324,7 @@ export const PLAYERS_DB: PlayerProfile[] = [
     heightCm: 191,
     weightKg: 86,
     preferredFoot: 'Prawa',
+    suspendedMatches: 0,
     stats: {
       matches: 12,
       minutes: 600,
@@ -327,6 +348,7 @@ export const PLAYERS_DB: PlayerProfile[] = [
     heightCm: 182,
     weightKg: 78,
     preferredFoot: 'Obunożny',
+    suspendedMatches: 0,
     stats: {
       matches: 11,
       minutes: 510,
@@ -350,6 +372,8 @@ export const PLAYERS_DB: PlayerProfile[] = [
     heightCm: 188,
     weightKg: 85,
     preferredFoot: 'Prawa',
+    suspendedMatches: 1,
+    suspensionReason: 'Pauza za czerwoną kartkę (1 mecz)',
     stats: {
       matches: 10,
       minutes: 450,
@@ -373,6 +397,7 @@ export const PLAYERS_DB: PlayerProfile[] = [
     heightCm: 179,
     weightKg: 74,
     preferredFoot: 'Prawa',
+    suspendedMatches: 0,
     stats: {
       matches: 12,
       minutes: 550,
@@ -388,7 +413,7 @@ export const PLAYERS_DB: PlayerProfile[] = [
     id: 501,
     firstName: 'Kamil',
     lastName: 'Bąk',
-    nickname: 'Bączek',
+    nickname: 'Snajper',
     teamId: 5,
     teamName: 'Błyskawica',
     position: 'Napastnik',
@@ -397,6 +422,7 @@ export const PLAYERS_DB: PlayerProfile[] = [
     heightCm: 180,
     weightKg: 75,
     preferredFoot: 'Prawa',
+    suspendedMatches: 0,
     isSuspectedAnomaly: true,
     stats: {
       matches: 6,
@@ -421,6 +447,7 @@ export const PLAYERS_DB: PlayerProfile[] = [
     heightCm: 176,
     weightKg: 70,
     preferredFoot: 'Lewa',
+    suspendedMatches: 0,
     stats: {
       matches: 12,
       minutes: 580,

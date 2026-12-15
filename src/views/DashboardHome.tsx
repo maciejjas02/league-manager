@@ -3,7 +3,6 @@ import {
   Trophy, 
   Calendar, 
   ShieldAlert, 
-  Users, 
   FileText, 
   ArrowRight, 
   Flame, 
@@ -11,22 +10,27 @@ import {
   Clock,
   Shield,
   Sparkles,
-  CheckCircle2
+  CheckCircle2,
+  Heart,
+  TrendingUp
 } from 'lucide-react';
 import { useUserRole } from '../components/DashboardLayout';
 import { TEAMS_DB, PLAYERS_DB } from '../data/mockDatabase';
 
 export function DashboardHome() {
-  const { isPublicUser, currentRole } = useUserRole();
+  const { isPublicUser, currentRole, favoriteTeamId } = useUserRole();
 
   const topTeams = [...TEAMS_DB]
     .filter((t) => t.leagueId === 1)
-    .sort((a, b) => b.w * 3 + b.d - (a.w * 3 + a.d))
+    .sort((a, b) => (b.w * 3 + b.d - (b.penaltyPoints || 0)) - (a.w * 3 + a.d - (a.penaltyPoints || 0)))
     .slice(0, 4);
 
   const topScorers = [...PLAYERS_DB]
     .sort((a, b) => b.stats.goals - a.stats.goals)
     .slice(0, 3);
+
+  const favTeam = TEAMS_DB.find((t) => t.id === favoriteTeamId) || TEAMS_DB[0];
+  const favTeamPoints = favTeam.w * 3 + favTeam.d - (favTeam.penaltyPoints || 0);
 
   if (isPublicUser) {
     return (
@@ -35,13 +39,14 @@ export function DashboardHome() {
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="space-y-2 max-w-xl">
               <span className="inline-flex items-center text-xs font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-3 py-1 rounded-full">
-                <Flame className="w-3.5 h-3.5 mr-1.5 text-amber-400" /> Sezon Jesień 2026 • Strefa Kibica
+                <Flame className="w-3.5 h-3.5 mr-1.5 text-amber-400" />
+                {currentRole === 'fan' ? 'Spersonalizowany Panel Kibica' : 'Publiczny Portal Rozgrywek (Tryb Gościa)'}
               </span>
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
                 Oficjalne Centrum Rozgrywek Orlikowych
               </h1>
               <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                Śledź na bieżąco tabele ligowe, terminarz nadchodzących kolejek, statystyki zawodników oraz pomeczowe relacje prasowe.
+                Śledź na bieżąco tabele ligowe, archiwum wyników historycznych, statystyki zawodników oraz pomeczowe relacje prasowe.
               </p>
             </div>
 
@@ -71,6 +76,55 @@ export function DashboardHome() {
             </div>
           </div>
         </div>
+
+        {currentRole === 'fan' && (
+          <div className="bg-white rounded-xl border-2 border-rose-100 shadow-xs p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-center space-x-4">
+              <div className="w-12 h-12 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 flex-shrink-0">
+                <Heart className="w-6 h-6 fill-rose-500 text-rose-500" />
+              </div>
+              <div>
+                <div className="flex items-center space-x-2">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider bg-rose-100 text-rose-800 px-2 py-0.5 rounded">
+                    Twój Obserwowany Klub
+                  </span>
+                  <span className="text-xs text-gray-500">{favTeam.leagueName}</span>
+                </div>
+                <Link to={`/teams/${favTeam.id}`} className="text-lg font-extrabold text-gray-900 hover:text-emerald-600">
+                  {favTeam.name}
+                </Link>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Dorobek: <strong>{favTeamPoints} pkt</strong> ({favTeam.w}W - {favTeam.d}R - {favTeam.l}P) • Ranking ELO: <strong>{favTeam.elo}</strong>
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="bg-gray-50 px-3.5 py-2 rounded-lg border border-gray-100 text-xs">
+                <span className="text-gray-400 block text-[10px] uppercase font-bold">Forma (5 gier)</span>
+                <div className="flex space-x-1 mt-1">
+                  {favTeam.form.map((r, i) => (
+                    <span
+                      key={i}
+                      className={`w-5 h-5 rounded text-[10px] font-bold flex items-center justify-center text-white ${
+                        r === 'W' ? 'bg-emerald-500' : r === 'R' ? 'bg-gray-400' : 'bg-red-500'
+                      }`}
+                    >
+                      {r}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <Link
+                to={`/teams/${favTeam.id}`}
+                className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center transition-colors"
+              >
+                Profil i kadra klubu <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
+              </Link>
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 bg-white rounded-xl border border-gray-100 shadow-xs overflow-hidden">
@@ -106,10 +160,10 @@ export function DashboardHome() {
                   </div>
                   <div className="flex items-center space-x-4 text-xs">
                     <span className="text-gray-500">
-                      Bilans: {team.goalsFor}:{team.goalsAgainst}
+                      Bramki: {team.goalsFor}:{team.goalsAgainst}
                     </span>
                     <span className="font-extrabold text-gray-900 bg-gray-100 px-2.5 py-1 rounded-lg">
-                      {team.w * 3 + team.d} pkt
+                      {team.w * 3 + team.d - (team.penaltyPoints || 0)} pkt
                     </span>
                   </div>
                 </div>
@@ -160,7 +214,7 @@ export function DashboardHome() {
               : 'Pulpit Zarządczy Organizatora Ligi'}
           </h2>
           <p className="text-xs text-gray-500 mt-1">
-            Zintegrowany podgląd modułów optymalizacyjnych CSP, rankingów ELO oraz detekcji anomalii.
+            Zintegrowany podgląd modułów optymalizacyjnych CSP, rankingów ELO, kar regulaminowych oraz detekcji anomalii.
           </p>
         </div>
         <div className="flex items-center space-x-2 text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-2 rounded-xl border border-emerald-200">
@@ -176,10 +230,10 @@ export function DashboardHome() {
         >
           <Calendar className="w-6 h-6 text-emerald-600 mb-3" />
           <h3 className="font-bold text-gray-900 group-hover:text-emerald-600">
-            Terminarz (Solver CSP)
+            Terminarz i Wyniki (CSP)
           </h3>
           <p className="text-xs text-gray-500 mt-1">
-            Układanie harmonogramu bez kolizji boisk i sędziów.
+            Układanie harmonogramu bez kolizji oraz archiwum wyników.
           </p>
         </Link>
 
@@ -189,10 +243,10 @@ export function DashboardHome() {
         >
           <Trophy className="w-6 h-6 text-amber-500 mb-3" />
           <h3 className="font-bold text-gray-900 group-hover:text-emerald-600">
-            Tabele i Ranking ELO
+            Tabele, ELO i Kary
           </h3>
           <p className="text-xs text-gray-500 mt-1">
-            Porównanie siły drużyn między dywizjami i predyktor szans.
+            Zarządzanie punktami ujemnymi, walkowerami i predykcją ELO.
           </p>
         </Link>
 

@@ -187,13 +187,6 @@ export function NewsView() {
               : 'Weryfikuj i edytuj raporty wygenerowane przez model językowy na podstawie notatek sędziego.'}
           </p>
         </div>
-
-        <div className="flex items-center space-x-2">
-          <span className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 text-gray-700">
-            <Eye className="w-3.5 h-3.5 mr-1.5 text-emerald-600" />
-            {isPublicUser ? 'Tryb czytelnika (Tylko odczyt)' : 'Tryb redakcyjny (Edycja aktywna)'}
-          </span>
-        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

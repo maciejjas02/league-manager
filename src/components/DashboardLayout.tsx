@@ -11,11 +11,11 @@ import {
   X,
   Search,
   Shield,
-  User,
-  KeyRound,
   ChevronRight,
   Lock,
-  Eye
+  LogIn,
+  LogOut,
+  UserPlus
 } from 'lucide-react';
 import { 
   TEAMS_DB, 
@@ -23,6 +23,7 @@ import {
   ROLES_HIERARCHY, 
   type UserRole 
 } from '../data/mockDatabase';
+import { useAuth } from '../context/AuthContext';
 
 interface RoleContextType {
   currentRole: UserRole;
@@ -35,10 +36,10 @@ export function useUserRole() {
 }
 
 export function DashboardLayout() {
+  const { user, currentRole, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
-  const [currentRole, setCurrentRole] = useState<UserRole>('guest');
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
 
   const location = useLocation();
@@ -48,31 +49,36 @@ export function DashboardLayout() {
   const isPublicUser = currentRole === 'guest' || currentRole === 'fan';
   const canEdit = currentRole === 'organizer' || currentRole === 'admin';
 
-  // Definicja nawigacji z przypisaniem dozwolonych ról
   const allNavigation = [
     { 
       name: isPublicUser ? 'Strona Główna Ligi' : 'Podsumowanie', 
       href: '/', 
       icon: LayoutDashboard,
-      allowedRoles: ['guest', 'fan', 'referee', 'organizer', 'admin'] as UserRole[]
+      allowedRoles: ['guest', 'fan', 'referee', 'club_owner', 'organizer', 'admin'] as UserRole[]
+    },
+    { 
+      name: 'Mój Klub', 
+      href: '/my-club', 
+      icon: Shield,
+      allowedRoles: ['club_owner'] as UserRole[]
     },
     { 
       name: isPublicUser ? 'Terminarz Rozgrywek' : 'Terminarz (CSP)', 
       href: '/schedule', 
       icon: Calendar,
-      allowedRoles: ['guest', 'fan', 'referee', 'organizer', 'admin'] as UserRole[]
+      allowedRoles: ['guest', 'fan', 'referee', 'club_owner', 'organizer', 'admin'] as UserRole[]
     },
     { 
       name: 'Tabele i Rankingi', 
       href: '/rankings', 
       icon: Trophy,
-      allowedRoles: ['guest', 'fan', 'referee', 'organizer', 'admin'] as UserRole[]
+      allowedRoles: ['guest', 'fan', 'referee', 'club_owner', 'organizer', 'admin'] as UserRole[]
     },
     { 
       name: 'Relacje z Meczów', 
       href: '/news', 
       icon: FileText,
-      allowedRoles: ['guest', 'fan', 'referee', 'organizer', 'admin'] as UserRole[]
+      allowedRoles: ['guest', 'fan', 'referee', 'club_owner', 'organizer', 'admin'] as UserRole[]
     },
     { 
       name: 'Obsada Sędziowska', 
@@ -130,7 +136,7 @@ export function DashboardLayout() {
       })
     : [];
 
-  const activeRoleObj = ROLES_HIERARCHY.find((r) => r.id === currentRole)!;
+  const activeRoleObj = ROLES_HIERARCHY.find((r) => r.id === currentRole) || ROLES_HIERARCHY[0];
 
   const handleSelectTeam = (teamId: number) => {
     setIsSearchFocused(false);
@@ -144,6 +150,11 @@ export function DashboardLayout() {
     navigate(`/players/${playerId}`);
   };
 
+  const handleLogout = () => {
+    logout();
+    navigate('/');
+  };
+
   return (
     <div className="min-h-screen bg-gray-50 flex">
       {sidebarOpen && (
@@ -153,94 +164,43 @@ export function DashboardLayout() {
         />
       )}
 
-      {/* Sidebar */}
-      <div className={`fixed inset-y-0 left-0 z-50 w-64 bg-slate-900 text-white transform transition-transform duration-200 ease-in-out lg:translate-x-0 lg:static lg:inset-0 flex flex-col justify-between ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div>
-          <div className="flex items-center justify-between h-16 px-6 bg-slate-950">
-            <Link to="/" className="flex items-center space-x-2">
-              <Trophy className="w-6 h-6 text-emerald-400" />
-              <span className="text-lg font-bold tracking-wider">AI LEAGUE</span>
-            </Link>
-            <button className="lg:hidden text-gray-400 hover:text-white" onClick={() => setSidebarOpen(false)}>
-              <X className="w-6 h-6" />
-            </button>
-          </div>
-
-          <div className="px-4 py-6 space-y-1">
-            <p className="px-2 text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
-              {isPublicUser ? 'Strefa Kibica' : 'Moduły Systemowe'}
-            </p>
-            {visibleNavigation.map((item) => {
-              const isActive = location.pathname === item.href;
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  to={item.href}
-                  onClick={() => setSidebarOpen(false)}
-                  className={`flex items-center px-3 py-2.5 text-sm font-medium rounded-lg transition-colors ${
-                    isActive 
-                      ? 'bg-emerald-600 text-white' 
-                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                  }`}
-                >
-                  <Icon className={`w-5 h-5 mr-3 ${isActive ? 'text-white' : 'text-slate-400'}`} />
-                  {item.name}
-                </Link>
-              );
-            })}
-
-            <div className="pt-6 mt-6 border-t border-slate-800">
-              <p className="px-2 text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
-                Baza Klubów i Graczy
-              </p>
-              <Link
-                to="/teams/1"
-                onClick={() => setSidebarOpen(false)}
-                className={`flex items-center px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
-                  location.pathname.startsWith('/teams')
-                    ? 'bg-emerald-600 text-white'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                }`}
-              >
-                <Shield className="w-4 h-4 mr-3 text-emerald-400" />
-                Przegląd Drużyn
-              </Link>
-              <Link
-                to="/players/101"
-                onClick={() => setSidebarOpen(false)}
-                className={`flex items-center px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
-                  location.pathname.startsWith('/players')
-                    ? 'bg-emerald-600 text-white'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                }`}
-              >
-                <User className="w-4 h-4 mr-3 text-blue-400" />
-                Profile Zawodników
-              </Link>
-            </div>
-          </div>
+      <div className={`fixed inset-y-0 left-0 z-50 w-64 bg-slate-900 text-white transform transition-transform duration-200 ease-in-out lg:translate-x-0 lg:static lg:inset-0 flex flex-col ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+        <div className="flex items-center justify-between h-16 px-6 bg-slate-950">
+          <Link to="/" className="flex items-center space-x-2">
+            <Trophy className="w-6 h-6 text-emerald-400" />
+            <span className="text-lg font-bold tracking-wider">AI LEAGUE</span>
+          </Link>
+          <button className="lg:hidden text-gray-400 hover:text-white" onClick={() => setSidebarOpen(false)}>
+            <X className="w-6 h-6" />
+          </button>
         </div>
 
-        <div className="p-4 m-3 bg-slate-800/80 rounded-xl border border-slate-700 text-xs space-y-1.5">
-          <div className="flex items-center justify-between text-slate-300 font-semibold">
-            <span className="flex items-center">
-              <KeyRound className="w-3.5 h-3.5 mr-1.5 text-emerald-400" />
-              Poziom uprawnień: {activeRoleObj.level}/5
-            </span>
-            {isPublicUser && (
-              <span className="inline-flex items-center text-[10px] bg-slate-700 text-slate-300 px-1.5 py-0.5 rounded">
-                <Eye className="w-3 h-3 mr-1" /> Odczyt
-              </span>
-            )}
-          </div>
-          <p className="text-[11px] text-slate-400 leading-relaxed">
-            {activeRoleObj.description}
+        <div className="px-4 py-6 space-y-1">
+          <p className="px-2 text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+            Nawigacja
           </p>
+          {visibleNavigation.map((item) => {
+            const isActive = location.pathname === item.href;
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                to={item.href}
+                onClick={() => setSidebarOpen(false)}
+                className={`flex items-center px-3 py-2.5 text-sm font-medium rounded-lg transition-colors ${
+                  isActive 
+                    ? 'bg-emerald-600 text-white' 
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                <Icon className={`w-5 h-5 mr-3 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                {item.name}
+              </Link>
+            );
+          })}
         </div>
       </div>
 
-      {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         <header className="bg-white shadow-xs border-b border-gray-200 z-30">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between px-4 sm:px-6 py-3 gap-3">
@@ -259,7 +219,6 @@ export function DashboardLayout() {
               </div>
             </div>
 
-            {/* Globalna wyszukiwarka */}
             <div ref={searchContainerRef} className="relative flex-1 max-w-md mx-auto md:mx-4 w-full">
               <div className="relative">
                 <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -361,40 +320,58 @@ export function DashboardLayout() {
               )}
             </div>
 
-            {/* Wybór Roli */}
-            <div className="flex items-center justify-end space-x-3">
-              <div className={`flex items-center space-x-1.5 px-2.5 py-1 rounded-xl border ${activeRoleObj.badgeColor}`}>
-                <KeyRound className="w-3.5 h-3.5" />
-                <span className="text-[11px] font-semibold">Widok roli:</span>
-                <select
-                  value={currentRole}
-                  onChange={(e) => setCurrentRole(e.target.value as UserRole)}
-                  className="text-xs font-bold bg-transparent outline-none cursor-pointer"
-                >
-                  {ROLES_HIERARCHY.map((role) => (
-                    <option key={role.id} value={role.id} className="text-gray-900 bg-white">
-                      {role.level}. {role.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            <div className="flex items-center justify-end space-x-2">
+              {user ? (
+                <>
+                  <div className="text-right hidden sm:block mr-1">
+                    <p className="text-xs font-bold text-gray-900 leading-tight">
+                      {user.first_name} {user.last_name}
+                    </p>
+                    <span className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border mt-0.5 ${activeRoleObj.badgeColor}`}>
+                      {activeRoleObj.label}
+                    </span>
+                  </div>
+                  <button
+                    onClick={handleLogout}
+                    className="inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-bold text-gray-700 bg-gray-100 hover:bg-red-50 hover:text-red-700 border border-gray-200 transition-colors cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5 mr-1.5" />
+                    Wyloguj
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link
+                    to="/login"
+                    className="inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-bold text-gray-700 bg-gray-100 hover:bg-gray-200 transition-colors"
+                  >
+                    <LogIn className="w-3.5 h-3.5 mr-1.5" />
+                    Zaloguj
+                  </Link>
+                  <Link
+                    to="/register"
+                    className="inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors"
+                  >
+                    <UserPlus className="w-3.5 h-3.5 mr-1.5" />
+                    Rejestracja
+                  </Link>
+                </>
+              )}
             </div>
 
           </div>
         </header>
 
-        {/* Główna zawartość z przekazaniem roli przez Outlet Context */}
         <main className="flex-1 p-6 overflow-y-auto">
           <Outlet context={{ currentRole, canEdit, isPublicUser } satisfies RoleContextType} />
         </main>
 
-        {/* Pasek Polityki Prywatności / RODO widoczny dla roli 1. Gość (Rozdział 5.2 pracy) */}
         {currentRole === 'guest' && !privacyAccepted && (
           <div className="bg-slate-900 text-white px-6 py-3.5 border-t border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-4 z-40">
             <div className="flex items-center space-x-3 text-xs">
               <Lock className="w-5 h-5 text-emerald-400 flex-shrink-0" />
               <p className="text-slate-200 leading-relaxed">
-                <strong>Polityka Prywatności i RODO (Tryb Gościa):</strong> Korzystasz z publicznego widoku rozgrywek jako użytkownik niezalogowany. Dane biometryczne oraz statystyki zawodników są przetwarzane za zgodą uczestników ligi wyłącznie w celach sportowych i badawczych (Google Analytics).
+                <strong>Polityka Prywatności i RODO:</strong> Korzystasz z publicznego widoku rozgrywek jako niezalogowany Gość. Zaloguj się, aby uzyskać dostęp do pełnych relacji meczowych i funkcji społecznościowych.
               </p>
             </div>
             <button

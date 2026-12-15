@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
 import { DashboardLayout } from './components/DashboardLayout';
 import { DashboardHome } from './views/DashboardHome';
 import { ScheduleView } from './views/ScheduleView';
@@ -8,23 +9,30 @@ import { RefereesView } from './views/RefereesView';
 import { NewsView } from './views/NewsView';
 import { TeamProfileView } from './views/TeamProfileView';
 import { PlayerProfileView } from './views/PlayerProfileView';
+import { AuthView } from './views/AuthView';
+import { ClubOwnerView } from './views/ClubOwnerView';
 
 function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route element={<DashboardLayout />}>
-          <Route path="/" element={<DashboardHome />} />
-          <Route path="/schedule" element={<ScheduleView />} />
-          <Route path="/rankings" element={<RankingsView />} />
-          <Route path="/anomalies" element={<AnomaliesView />} />
-          <Route path="/referees" element={<RefereesView />} />
-          <Route path="/news" element={<NewsView />} />
-          <Route path="/teams/:id" element={<TeamProfileView />} />
-          <Route path="/players/:id" element={<PlayerProfileView />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<AuthView mode="login" />} />
+          <Route path="/register" element={<AuthView mode="register" />} />
+          <Route element={<DashboardLayout />}>
+            <Route path="/my-club" element={<ClubOwnerView />} />
+            <Route path="/" element={<DashboardHome />} />
+            <Route path="/schedule" element={<ScheduleView />} />
+            <Route path="/rankings" element={<RankingsView />} />
+            <Route path="/anomalies" element={<AnomaliesView />} />
+            <Route path="/referees" element={<RefereesView />} />
+            <Route path="/news" element={<NewsView />} />
+            <Route path="/teams/:id" element={<TeamProfileView />} />
+            <Route path="/players/:id" element={<PlayerProfileView />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }
 

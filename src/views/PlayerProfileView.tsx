@@ -17,23 +17,36 @@ import {
   ChevronRight,
   AlertTriangle,
   CheckCircle2,
-  Star
+  Star,
+  Lock,
+  Ban
 } from 'lucide-react';
 import { PLAYERS_DB } from '../data/mockDatabase';
+import { useUserRole } from '../components/DashboardLayout';
 
 export function PlayerProfileView() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { currentRole, canEdit } = useUserRole();
   const playerId = Number(id) || 101;
 
   const player = PLAYERS_DB.find((p) => p.id === playerId) || PLAYERS_DB[0];
 
-  // Wyliczanie wieku (mamy rok 2026) oraz wskaźnika BMI
+  const [suspendedMatches, setSuspendedMatches] = useState<number>(player.suspendedMatches);
+  const [suspensionReason, setSuspensionReason] = useState<string>(
+    player.suspensionReason || 'Pauza za kartki / decyzja Komisji Ligi'
+  );
+
+  useEffect(() => {
+    setSuspendedMatches(player.suspendedMatches);
+    setSuspensionReason(player.suspensionReason || 'Pauza za kartki / decyzja Komisji Ligi');
+  }, [player]);
+
   const currentYear = 2026;
   const age = currentYear - player.birthYear;
   const bmi = (player.weightKg / Math.pow(player.heightCm / 100, 2)).toFixed(1);
+  const isGuest = currentRole === 'guest';
 
-  // Stany dla modułu Live Tracking (Smartwatch / IoT PoC na obronę)
   const [isLiveTracking, setIsLiveTracking] = useState(false);
   const [stepsCount, setStepsCount] = useState(0);
   const [distanceMeters, setDistanceMeters] = useState(0);
@@ -44,7 +57,6 @@ export function PlayerProfileView() {
 
     const interval = setInterval(() => {
       setStepsCount((prev) => prev + 1);
-      // Średni krok biegowy/marszowy ~ 0.78 metra
       setDistanceMeters((prev) => Number((prev + 0.78).toFixed(2)));
       setHeartRate(Math.floor(132 + Math.random() * 18));
     }, 900);
@@ -67,7 +79,6 @@ export function PlayerProfileView() {
 
   return (
     <div className="space-y-6">
-      {/* Nawigacja okruszkowa (Breadcrumbs) i szybki wybór gracza */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-gray-100 shadow-xs">
         <div className="flex items-center space-x-2 text-xs text-gray-500">
           <Link to={`/teams/${player.teamId}`} className="hover:text-emerald-600 font-semibold flex items-center">
@@ -96,34 +107,45 @@ export function PlayerProfileView() {
         </div>
       </div>
 
-      {/* Karta Główna Zawodnika: Zdjęcie / Domyślny Avatar + Parametry Fizyczne */}
+      {suspendedMatches > 0 && (
+        <div className="bg-red-50 border border-red-200 text-red-900 px-5 py-3.5 rounded-xl flex items-center justify-between">
+          <div className="flex items-center space-x-3 text-xs">
+            <Ban className="w-5 h-5 text-red-600 flex-shrink-0" />
+            <div>
+              <p className="font-extrabold uppercase tracking-wider text-red-700">
+                Zawodnik zawieszony dyscyplinarnie ({suspendedMatches} {suspendedMatches === 1 ? 'mecz' : 'mecze'})
+              </p>
+              <p className="text-red-800 mt-0.5">Powód: {suspensionReason}</p>
+            </div>
+          </div>
+          {canEdit && (
+            <button
+              onClick={() => setSuspendedMatches(0)}
+              className="bg-white hover:bg-red-100 text-red-700 border border-red-300 text-xs font-bold px-3 py-1.5 rounded-lg cursor-pointer"
+            >
+              Zdejmij zawieszenie
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="bg-white rounded-2xl shadow-xs border border-gray-100 overflow-hidden">
         <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 p-6 sm:p-8 text-white">
           <div className="flex flex-col md:flex-row items-center md:items-start justify-between gap-6">
             
             <div className="flex flex-col sm:flex-row items-center sm:items-start space-y-4 sm:space-y-0 sm:space-x-6 text-center sm:text-left">
-              {/* Zdjęcie zawodnika lub elegancki domyślny Avatar SVG */}
               <div className="relative">
-                {player.photoUrl ? (
-                  <img
-                    src={player.photoUrl}
-                    alt={`${player.firstName} ${player.lastName}`}
-                    className="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl object-cover border-2 border-emerald-400 shadow-lg"
-                  />
-                ) : (
-                  <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl bg-slate-800 border-2 border-slate-600 flex flex-col items-center justify-center shadow-inner relative overflow-hidden">
-                    <User className="w-14 h-14 text-slate-400 mb-1" />
-                    <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider bg-slate-900/80 px-2 py-0.5 rounded">
-                      Domyślny Avatar
-                    </span>
-                  </div>
-                )}
+                <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl bg-slate-800 border-2 border-slate-600 flex flex-col items-center justify-center shadow-inner relative overflow-hidden">
+                  <User className="w-14 h-14 text-slate-400 mb-1" />
+                  <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider bg-slate-900/80 px-2 py-0.5 rounded">
+                    Domyślny Avatar
+                  </span>
+                </div>
                 <span className="absolute -bottom-2 -right-2 bg-emerald-500 text-white font-extrabold text-sm w-9 h-9 rounded-xl flex items-center justify-center shadow-md border-2 border-slate-900">
                   #{player.jerseyNumber}
                 </span>
               </div>
 
-              {/* Imię, Nazwisko, Klub i Status */}
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                   <span className="px-3 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
@@ -135,13 +157,13 @@ export function PlayerProfileView() {
                   >
                     Klub: {player.teamName}
                   </Link>
-                  {player.isSuspectedAnomaly ? (
+                  {canEdit && player.isSuspectedAnomaly ? (
                     <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-500/20 text-red-300 border border-red-400/30 flex items-center">
                       <AlertTriangle className="w-3.5 h-3.5 mr-1" /> Anomalia weryfikowana
                     </span>
                   ) : (
                     <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/20 text-blue-300 border border-blue-400/30 flex items-center">
-                      <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> Zweryfikowany gracz
+                      <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> Uprawniony do gry
                     </span>
                   )}
                 </div>
@@ -162,7 +184,6 @@ export function PlayerProfileView() {
               </div>
             </div>
 
-            {/* Prawa strona baneru: Kafelki Biometryczne (Wzrost, Waga, Rocznik, Noga) */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full md:w-auto bg-white/5 p-4 rounded-xl border border-white/10">
               <div className="text-center px-2">
                 <div className="flex items-center justify-center text-emerald-400 mb-1">
@@ -187,8 +208,19 @@ export function PlayerProfileView() {
                   <Weight className="w-4 h-4 mr-1" />
                   <span className="text-[10px] uppercase font-bold text-slate-300">Waga</span>
                 </div>
-                <p className="text-lg font-extrabold">{player.weightKg} kg</p>
-                <p className="text-[11px] text-slate-400">BMI: {bmi}</p>
+                {isGuest ? (
+                  <div className="flex flex-col items-center justify-center">
+                    <span className="text-xs font-bold text-amber-300 flex items-center mt-1">
+                      <Lock className="w-3 h-3 mr-1" /> RODO
+                    </span>
+                    <p className="text-[10px] text-slate-400 mt-0.5">Tylko zalogowani</p>
+                  </div>
+                ) : (
+                  <>
+                    <p className="text-lg font-extrabold">{player.weightKg} kg</p>
+                    <p className="text-[11px] text-slate-400">BMI: {bmi}</p>
+                  </>
+                )}
               </div>
 
               <div className="text-center px-2 border-l border-white/10">
@@ -205,9 +237,36 @@ export function PlayerProfileView() {
         </div>
       </div>
 
+      {canEdit && (
+        <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center space-x-2 text-xs text-gray-700">
+            <Ban className="w-4 h-4 text-red-600" />
+            <span className="font-bold">Zarządzanie statusem dyscyplinarnym (Organizator):</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => setSuspendedMatches(1)}
+              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 cursor-pointer"
+            >
+              Zawieś na 1 mecz
+            </button>
+            <button
+              onClick={() => setSuspendedMatches(2)}
+              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 cursor-pointer"
+            >
+              Zawieś na 2 mecze
+            </button>
+            <button
+              onClick={() => setSuspendedMatches(0)}
+              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 cursor-pointer"
+            >
+              Przywróć pełne uprawnienia
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* LEWA STRONA (2/3): Statystyki Sezonowe */}
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-white rounded-xl shadow-xs border border-gray-100 p-6">
             <h3 className="font-bold text-gray-800 mb-4 flex items-center">
@@ -253,7 +312,6 @@ export function PlayerProfileView() {
           </div>
         </div>
 
-        {/* PRAWA STRONA (1/3): Moduł Live Tracking (Smartwatch / Opaska IoT na obronę) */}
         <div className="lg:col-span-1">
           <div className="bg-white rounded-xl shadow-xs border border-gray-100 overflow-hidden">
             <div className="px-5 py-4 border-b border-gray-100 bg-slate-900 text-white flex items-center justify-between">
@@ -274,7 +332,7 @@ export function PlayerProfileView() {
 
             <div className="p-5 space-y-4">
               <p className="text-xs text-gray-500 leading-relaxed">
-                Moduł odbierający strumień kroków i dystansu w czasie rzeczywistym z zegarka sportowego lub opaski przypisanej do ID zawodnika (<strong>#{player.id}</strong>).
+                Moduł odbierający strumień kroków i dystansu w czasie rzeczywistym z zegarka sportowego przypisanego do ID zawodnika (<strong>#{player.id}</strong>).
               </p>
 
               <div className="grid grid-cols-3 gap-2 text-center">
@@ -336,7 +394,6 @@ export function PlayerProfileView() {
             </div>
           </div>
         </div>
-
       </div>
     </div>
   );

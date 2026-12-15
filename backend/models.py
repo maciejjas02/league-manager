@@ -4,11 +4,14 @@ from datetime import datetime
 import enum
 from database import Base
 
+
 class RoleEnum(str, enum.Enum):
-    admin = "admin"
-    referee = "referee"
-    player = "player"
     fan = "fan"
+    referee = "referee"
+    club_owner = "club_owner"
+    organizer = "organizer"
+    admin = "admin"
+
 
 class User(Base):
     __tablename__ = "users"
@@ -21,18 +24,21 @@ class User(Base):
     role = Column(Enum(RoleEnum), default=RoleEnum.fan)
 
     referee_profile = relationship("RefereeProfile", back_populates="user", uselist=False)
+    owned_team = relationship("Team", back_populates="owner", uselist=False)
+
 
 class RefereeProfile(Base):
     __tablename__ = "referee_profiles"
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), unique=True)
-    license_level = Column(String, default="Amator")  # PRO, Elite, Amator
-    experience_points = Column(Integer, default=10)   # 1-100pkt systemu eksperckiego
+    license_level = Column(String, default="Amator")
+    experience_points = Column(Integer, default=10)
     is_available = Column(Boolean, default=True)
 
     user = relationship("User", back_populates="referee_profile")
     matches = relationship("Match", back_populates="referee")
+
 
 class League(Base):
     __tablename__ = "leagues"
@@ -44,17 +50,27 @@ class League(Base):
     standings = relationship("LeagueStanding", back_populates="league")
     matches = relationship("Match", back_populates="league")
 
+
 class Team(Base):
     __tablename__ = "teams"
 
     id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(Integer, ForeignKey("users.id"), nullable=True, unique=True)
     name = Column(String, unique=True, nullable=False)
+    short_name = Column(String, nullable=False, default="")
+    founded_year = Column(Integer, default=2024)
+    primary_color = Column(String, default="from-emerald-600 to-teal-800")
+    description = Column(Text, default="")
     global_elo = Column(Float, default=1500.0)
     fair_play_index = Column(Float, default=100.0)
     preferred_time_slot = Column(String, nullable=True)
+    availability_json = Column(Text, default="{}")
+    availability_notes = Column(Text, default="")
 
-    players = relationship("Player", back_populates="team")
+    owner = relationship("User", back_populates="owned_team")
+    players = relationship("Player", back_populates="team", cascade="all, delete-orphan")
     standings = relationship("LeagueStanding", back_populates="team")
+
 
 class LeagueStanding(Base):
     __tablename__ = "league_standings"
@@ -74,19 +90,29 @@ class LeagueStanding(Base):
     league = relationship("League", back_populates="standings")
     team = relationship("Team", back_populates="standings")
 
+
 class Player(Base):
     __tablename__ = "players"
 
     id = Column(Integer, primary_key=True, index=True)
-    team_id = Column(Integer, ForeignKey("teams.id"))
+    team_id = Column(Integer, ForeignKey("teams.id"), nullable=False)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     first_name = Column(String, nullable=False)
     last_name = Column(String, nullable=False)
-    position = Column(String, default="Zawodnik z pola")
+    nickname = Column(String, nullable=True)
+    position = Column(String, default="Pomocnik")
+    jersey_number = Column(Integer, nullable=False, default=1)
+    birth_year = Column(Integer, default=2000)
+    height_cm = Column(Integer, default=180)
+    weight_kg = Column(Integer, default=75)
+    preferred_foot = Column(String, default="Prawa")
     is_suspended = Column(Boolean, default=False)
+    suspension_reason = Column(String, nullable=True)
 
     team = relationship("Team", back_populates="players")
     stats = relationship("MatchPlayerStats", back_populates="player")
+    lineup_entries = relationship("MatchLineup", back_populates="player", cascade="all, delete-orphan")
+
 
 class Pitch(Base):
     __tablename__ = "pitches"
@@ -96,6 +122,7 @@ class Pitch(Base):
     surface_type = Column(String, default="Sztuczna trawa")
 
     matches = relationship("Match", back_populates="pitch")
+
 
 class Match(Base):
     __tablename__ = "matches"
@@ -109,20 +136,39 @@ class Match(Base):
     pitch_id = Column(Integer, ForeignKey("pitches.id"), nullable=True)
     referee_id = Column(Integer, ForeignKey("referee_profiles.id"), nullable=True)
 
-    match_date = Column(String, nullable=True) # YYYY-MM-DD
-    time_slot = Column(String, nullable=True)  # gg:mm
+    match_date = Column(String, nullable=True)
+    time_slot = Column(String, nullable=True)
     is_manually_edited = Column(Boolean, default=False)
 
-    temperature_score = Column(Float, default=20.0) #0-100
+    temperature_score = Column(Float, default=20.0)
     home_score = Column(Integer, nullable=True)
     away_score = Column(Integer, nullable=True)
-    status = Column(String, default="Zaplanowany") # Zaplanowany, Zakończony, Przełożony
+    status = Column(String, default="Zaplanowany")
 
     league = relationship("League", back_populates="matches")
+    home_team = relationship("Team", foreign_keys=[home_team_id])
+    away_team = relationship("Team", foreign_keys=[away_team_id])
     pitch = relationship("Pitch", back_populates="matches")
     referee = relationship("RefereeProfile", back_populates="matches")
     player_stats = relationship("MatchPlayerStats", back_populates="match")
     report = relationship("MatchReport", back_populates="match", uselist=False)
+    lineups = relationship("MatchLineup", back_populates="match", cascade="all, delete-orphan")
+
+
+class MatchLineup(Base):
+    __tablename__ = "match_lineups"
+
+    id = Column(Integer, primary_key=True, index=True)
+    match_id = Column(Integer, ForeignKey("matches.id"), nullable=False)
+    team_id = Column(Integer, ForeignKey("teams.id"), nullable=False)
+    player_id = Column(Integer, ForeignKey("players.id"), nullable=False)
+    is_starter = Column(Boolean, default=True)
+    is_captain = Column(Boolean, default=False)
+    is_approved = Column(Boolean, default=False)
+
+    match = relationship("Match", back_populates="lineups")
+    player = relationship("Player", back_populates="lineup_entries")
+
 
 class TeamConflict(Base):
     __tablename__ = "team_conflicts"
@@ -130,8 +176,9 @@ class TeamConflict(Base):
     id = Column(Integer, primary_key=True, index=True)
     team_a_id = Column(Integer, ForeignKey("teams.id"))
     team_b_id = Column(Integer, ForeignKey("teams.id"))
-    conflict_score = Column(Float, default=50.0) # 0-100
-    reason = Column(String, nullable=True)       # np. "bojka w sezonie zimowym 2025
+    conflict_score = Column(Float, default=50.0)
+    reason = Column(String, nullable=True)
+
 
 class MatchPlayerStats(Base):
     __tablename__ = "match_player_stats"
@@ -144,17 +191,18 @@ class MatchPlayerStats(Base):
     assists = Column(Integer, default=0)
     yellow_cards = Column(Integer, default=0)
     red_cards = Column(Integer, default=0)
-    minutes_played = Column(Integer, default=0) # max50
+    minutes_played = Column(Integer, default=0)
     is_mvp = Column(Boolean, default=False)
-    match_rating = Column(Float, default=6.0)   # 1-10
+    match_rating = Column(Float, default=6.0)
 
     is_anomaly_flagged = Column(Boolean, default=False)
-    anomaly_confidence = Column(Float, default=0.0) # Pewność algorytmu w %
+    anomaly_confidence = Column(Float, default=0.0)
     anomaly_reason = Column(String, nullable=True)
-    admin_status = Column(String, default="Brak")   # Brak, Oczekuje, Zatwierdzony, Gracz na lewo
+    admin_status = Column(String, default="Brak")
 
     match = relationship("Match", back_populates="player_stats")
     player = relationship("Player", back_populates="stats")
+
 
 class MatchReport(Base):
     __tablename__ = "match_reports"
