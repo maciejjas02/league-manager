@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { 
   Shield, 
@@ -12,39 +12,112 @@ import {
   ChevronRight, 
   TrendingUp,
   Award,
-  AlertTriangle
+  AlertTriangle,
+  Ban
 } from 'lucide-react';
-import { TEAMS_DB, PLAYERS_DB } from '../data/mockDatabase';
 import { useUserRole } from '../components/DashboardLayout';
+import { useAuth } from '../context/AuthContext';
+
+const API_URL = 'http://localhost:8000';
+
+interface SquadPlayer {
+  id: number;
+  firstName: string;
+  lastName: string;
+  nickname: string | null;
+  position: string;
+  jerseyNumber: number;
+  birthYear: number;
+  heightCm: number;
+  weightKg: number | null;
+  isSuspended: boolean;
+  suspensionReason: string | null;
+  isSuspectedAnomaly: boolean;
+  stats: {
+    matches: number;
+    goals: number;
+    assists: number;
+  };
+}
+
+interface TeamData {
+  id: number;
+  name: string;
+  shortName: string;
+  leagueName: string;
+  foundedYear: number;
+  primaryColor: string;
+  description: string;
+  achievements: string[];
+  elo: number;
+  w: number;
+  d: number;
+  l: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  penaltyPoints: number;
+  form: ('W' | 'R' | 'P')[];
+  squad: SquadPlayer[];
+  allTeams: { id: number; name: string }[];
+}
 
 export function TeamProfileView() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { canEdit } = useUserRole();
+  const { token } = useAuth();
   const teamId = Number(id) || 1;
 
-  const team = TEAMS_DB.find((t) => t.id === teamId) || TEAMS_DB[0];
-  const squad = PLAYERS_DB.filter((p) => p.teamId === team.id);
-
+  const [team, setTeam] = useState<TeamData | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [isEditingManager, setIsEditingManager] = useState(false);
-  const [description, setDescription] = useState(team.managerDescription);
-  const [achievements, setAchievements] = useState<string[]>(team.achievements);
+  const [description, setDescription] = useState('');
+  const [achievements, setAchievements] = useState<string[]>([]);
   const [newAchievement, setNewAchievement] = useState('');
 
-  useEffect(() => {
-    setDescription(team.managerDescription);
-    setAchievements(team.achievements);
-    setIsEditingManager(false);
-  }, [team]);
+  const fetchTeam = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const headers: Record<string, string> = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch(`${API_URL}/api/teams/${teamId}`, { headers });
+      if (!res.ok) {
+        setTeam(null);
+        return;
+      }
+      const data: TeamData = await res.json();
+      setTeam(data);
+      setDescription(data.description);
+      setAchievements(data.achievements);
+      setIsEditingManager(false);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [teamId, token]);
 
   useEffect(() => {
-    if (!canEdit) {
-      setIsEditingManager(false);
-    }
+    fetchTeam();
+  }, [fetchTeam]);
+
+  useEffect(() => {
+    if (!canEdit) setIsEditingManager(false);
   }, [canEdit]);
 
-  const points = team.w * 3 + team.d * 1;
-  const goalDiff = team.goalsFor - team.goalsAgainst;
+  const handleSaveManagerProfile = async () => {
+    if (!token || !team) return;
+    const res = await fetch(`${API_URL}/api/teams/${team.id}/profile`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ description, achievements }),
+    });
+    if (res.ok) {
+      setIsEditingManager(false);
+      fetchTeam();
+    }
+  };
 
   const handleAddAchievement = () => {
     if (!newAchievement.trim()) return;
@@ -55,6 +128,25 @@ export function TeamProfileView() {
   const handleRemoveAchievement = (index: number) => {
     setAchievements(achievements.filter((_, idx) => idx !== index));
   };
+
+  if (isLoading) {
+    return (
+      <div className="bg-white rounded-xl border border-gray-100 p-10 text-center text-sm text-gray-500">
+        Ładowanie profilu klubu...
+      </div>
+    );
+  }
+
+  if (!team) {
+    return (
+      <div className="bg-white rounded-xl border border-gray-100 p-10 text-center text-sm text-gray-500">
+        Nie znaleziono wybranego klubu.
+      </div>
+    );
+  }
+
+  const points = team.w * 3 + team.d - team.penaltyPoints;
+  const goalDiff = team.goalsFor - team.goalsAgainst;
 
   return (
     <div className="space-y-6">
@@ -74,9 +166,9 @@ export function TeamProfileView() {
             onChange={(e) => navigate(`/teams/${e.target.value}`)}
             className="text-xs font-bold text-gray-800 bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 outline-none cursor-pointer focus:ring-2 focus:ring-emerald-500"
           >
-            {TEAMS_DB.map((t) => (
+            {team.allTeams.map((t) => (
               <option key={t.id} value={t.id}>
-                {t.name} ({t.leagueName})
+                {t.name}
               </option>
             ))}
           </select>
@@ -103,7 +195,7 @@ export function TeamProfileView() {
                 {team.name}
               </h1>
               <p className="text-white/80 text-xs sm:text-sm mt-1 flex items-center">
-                <Calendar className="w-4 h-4 mr-1.5" /> Rok założenia: {team.foundedYear} • Liczba graczy w kadrze: {squad.length}
+                <Calendar className="w-4 h-4 mr-1.5" /> Rok założenia: {team.foundedYear} • Liczba graczy w kadrze: {team.squad.length}
               </p>
             </div>
           </div>
@@ -138,7 +230,7 @@ export function TeamProfileView() {
             <div className="px-5 py-4 border-b border-gray-100 bg-gray-50 flex items-center justify-between">
               <div className="flex items-center">
                 <Trophy className="w-5 h-5 text-amber-500 mr-2" />
-                <h3 className="font-bold text-gray-800 text-sm">Profil Menedżerski i Sukcesy</h3>
+                <h3 className="font-bold text-gray-800 text-sm">Profil i Sukcesy Klubu</h3>
               </div>
 
               {canEdit && (
@@ -150,14 +242,12 @@ export function TeamProfileView() {
                     <Edit3 className="w-3.5 h-3.5 mr-1" /> Edytuj
                   </button>
                 ) : (
-                  <div className="flex items-center space-x-2">
-                    <button
-                      onClick={() => setIsEditingManager(false)}
-                      className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 flex items-center cursor-pointer"
-                    >
-                      <Check className="w-3.5 h-3.5 mr-0.5" /> Zapisz
-                    </button>
-                  </div>
+                  <button
+                    onClick={handleSaveManagerProfile}
+                    className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 flex items-center cursor-pointer"
+                  >
+                    <Check className="w-3.5 h-3.5 mr-0.5" /> Zapisz
+                  </button>
                 )
               )}
             </div>
@@ -169,7 +259,7 @@ export function TeamProfileView() {
                 </h4>
                 {!isEditingManager ? (
                   <p className="text-sm text-gray-700 leading-relaxed bg-gray-50/70 p-3.5 rounded-lg border border-gray-100">
-                    {description}
+                    {description || 'Brak opisu drużyny.'}
                   </p>
                 ) : (
                   <textarea
@@ -226,25 +316,23 @@ export function TeamProfileView() {
                 )}
               </div>
 
-              <div className="pt-3 border-t border-gray-100 flex items-center justify-between">
-                <span className="text-xs font-semibold text-gray-500">Forma (5 ostatnich gier):</span>
-                <div className="flex space-x-1">
-                  {team.form.map((res, i) => (
-                    <span
-                      key={i}
-                      className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center text-white ${
-                        res === 'W'
-                          ? 'bg-emerald-500'
-                          : res === 'R'
-                          ? 'bg-gray-400'
-                          : 'bg-red-500'
-                      }`}
-                    >
-                      {res}
-                    </span>
-                  ))}
+              {team.form.length > 0 && (
+                <div className="pt-3 border-t border-gray-100 flex items-center justify-between">
+                  <span className="text-xs font-semibold text-gray-500">Forma (5 ostatnich gier):</span>
+                  <div className="flex space-x-1">
+                    {team.form.map((res, i) => (
+                      <span
+                        key={i}
+                        className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center text-white ${
+                          res === 'W' ? 'bg-emerald-500' : res === 'R' ? 'bg-gray-400' : 'bg-red-500'
+                        }`}
+                      >
+                        {res}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </div>
         </div>
@@ -254,16 +342,16 @@ export function TeamProfileView() {
             <div className="px-6 py-4 border-b border-gray-100 bg-gray-50 flex items-center justify-between">
               <div className="flex items-center">
                 <Users className="w-5 h-5 text-emerald-600 mr-2" />
-                <h3 className="font-bold text-gray-800">Kadra Zespołu ({squad.length} zawodników)</h3>
+                <h3 className="font-bold text-gray-800">Kadra Zespołu ({team.squad.length} zawodników)</h3>
               </div>
               <span className="text-xs text-gray-500">
                 Kliknij zawodnika, aby otworzyć pełny profil
               </span>
             </div>
 
-            {squad.length === 0 ? (
+            {team.squad.length === 0 ? (
               <div className="p-8 text-center text-sm text-gray-500">
-                Brak przypisanych zawodników w bazie testowej dla tego klubu. Wybierz <strong>FC Orły Warszawa</strong> lub <strong>Sparta Wwa</strong>.
+                Brak przypisanych zawodników w bazie dla tego klubu.
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -280,7 +368,7 @@ export function TeamProfileView() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                    {squad.map((player) => (
+                    {team.squad.map((player) => (
                       <tr
                         key={player.id}
                         onClick={() => navigate(`/players/${player.id}`)}
@@ -296,13 +384,15 @@ export function TeamProfileView() {
                               {player.lastName[0]}
                             </div>
                             <div>
-                              <p className="font-bold text-gray-900 group-hover:text-emerald-700 flex items-center">
-                                {player.firstName} {player.lastName}
+                              <p className="font-bold text-gray-900 group-hover:text-emerald-700 flex items-center flex-wrap gap-1.5">
+                                <span>{player.firstName} {player.lastName}</span>
+                                {player.isSuspended && (
+                                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-700">
+                                    <Ban className="w-3 h-3 mr-0.5" /> Zawieszony
+                                  </span>
+                                )}
                                 {canEdit && player.isSuspectedAnomaly && (
-                                  <span
-                                    title="Flaga w module detekcji anomalii"
-                                    className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-700"
-                                  >
+                                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
                                     <AlertTriangle className="w-3 h-3 mr-0.5" /> Anomalia
                                   </span>
                                 )}
@@ -319,7 +409,8 @@ export function TeamProfileView() {
                           </span>
                         </td>
                         <td className="px-4 py-3.5 text-center text-xs text-gray-600">
-                          <strong>{player.birthYear}</strong> ({player.heightCm} cm / {player.weightKg} kg)
+                          <strong>{player.birthYear}</strong> ({player.heightCm} cm
+                          {player.weightKg !== null ? ` / ${player.weightKg} kg` : ''})
                         </td>
                         <td className="px-4 py-3.5 text-center font-medium text-gray-700">
                           {player.stats.matches}

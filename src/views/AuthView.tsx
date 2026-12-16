@@ -55,7 +55,7 @@ export function AuthView({ mode }: AuthViewProps) {
         <div className="text-center space-y-2">
           <Link to="/" className="inline-flex items-center space-x-2 text-white">
             <Trophy className="w-8 h-8 text-emerald-400" />
-            <span className="text-2xl font-extrabold tracking-wider">AI LEAGUE</span>
+            <span className="text-2xl font-extrabold tracking-wider">League Manager</span>
           </Link>
           <p className="text-xs text-slate-400">
             System Zarządzania Amatorskimi Ligami Piłkarskimi

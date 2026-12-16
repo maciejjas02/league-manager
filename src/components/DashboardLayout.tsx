@@ -1,6 +1,7 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { Link, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { 
+  Flag,
   Trophy, 
   Calendar, 
   ShieldAlert, 
@@ -15,20 +16,38 @@ import {
   Lock,
   LogIn,
   LogOut,
-  UserPlus
+  UserPlus,
+  Heart,
+  ShieldCheck,
 } from 'lucide-react';
-import { 
-  TEAMS_DB, 
-  PLAYERS_DB, 
-  ROLES_HIERARCHY, 
-  type UserRole 
-} from '../data/mockDatabase';
+import { ROLES_HIERARCHY, type UserRole } from '../data/mockDatabase';
 import { useAuth } from '../context/AuthContext';
+
+const API_URL = 'http://localhost:8000';
 
 interface RoleContextType {
   currentRole: UserRole;
   canEdit: boolean;
   isPublicUser: boolean;
+  favoriteTeamIds: number[];
+  toggleFavoriteTeam: (teamId: number) => Promise<void>;
+}
+
+interface SearchTeamHit {
+  id: number;
+  name: string;
+  leagueName: string;
+  elo: number;
+}
+
+interface SearchPlayerHit {
+  id: number;
+  firstName: string;
+  lastName: string;
+  nickname: string | null;
+  teamName: string;
+  position: string;
+  jerseyNumber: number;
 }
 
 export function useUserRole() {
@@ -36,10 +55,13 @@ export function useUserRole() {
 }
 
 export function DashboardLayout() {
-  const { user, currentRole, logout } = useAuth();
+  const { user, token, currentRole, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [matchedTeams, setMatchedTeams] = useState<SearchTeamHit[]>([]);
+  const [matchedPlayers, setMatchedPlayers] = useState<SearchPlayerHit[]>([]);
+  const [favoriteTeamIds, setFavoriteTeamIds] = useState<number[]>([]);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
 
   const location = useLocation();
@@ -49,12 +71,72 @@ export function DashboardLayout() {
   const isPublicUser = currentRole === 'guest' || currentRole === 'fan';
   const canEdit = currentRole === 'organizer' || currentRole === 'admin';
 
+  useEffect(() => {
+    if (!token) {
+      setFavoriteTeamIds([]);
+      return;
+    }
+    fetch(`${API_URL}/api/favorites`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => (res.ok ? res.json() : { teamIds: [] }))
+      .then((data) => setFavoriteTeamIds(data.teamIds || []))
+      .catch(() => setFavoriteTeamIds([]));
+  }, [token]);
+
+  const toggleFavoriteTeam = useCallback(
+    async (teamId: number) => {
+      if (!token) return;
+      try {
+        const res = await fetch(`${API_URL}/api/favorites/${teamId}/toggle`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setFavoriteTeamIds(data.teamIds || []);
+        }
+      } catch {
+        return;
+      }
+    },
+    [token]
+  );
+
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (!trimmed) {
+      setMatchedTeams([]);
+      setMatchedPlayers([]);
+      return;
+    }
+    const timer = setTimeout(() => {
+      fetch(`${API_URL}/api/search?q=${encodeURIComponent(trimmed)}`)
+        .then((res) => (res.ok ? res.json() : { teams: [], players: [] }))
+        .then((data) => {
+          setMatchedTeams(data.teams || []);
+          setMatchedPlayers(data.players || []);
+        })
+        .catch(() => {
+          setMatchedTeams([]);
+          setMatchedPlayers([]);
+        });
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
   const allNavigation = [
     { 
       name: isPublicUser ? 'Strona Główna Ligi' : 'Podsumowanie', 
       href: '/', 
       icon: LayoutDashboard,
       allowedRoles: ['guest', 'fan', 'referee', 'club_owner', 'organizer', 'admin'] as UserRole[]
+    },
+    { 
+   name: 'Tryb Meczu (Live)', 
+   href: '/referee-live', 
+   icon: Flag,
+   allowedRoles: ['referee'] as UserRole[]
     },
     { 
       name: 'Mój Klub', 
@@ -92,6 +174,18 @@ export function DashboardLayout() {
       icon: ShieldAlert,
       allowedRoles: ['organizer', 'admin'] as UserRole[]
     },
+    { 
+      name: 'Ulubione Drużyny', 
+      href: '/favorites', 
+      icon: Heart,
+      allowedRoles: ['fan'] as UserRole[]
+    },
+    { 
+      name: 'Panel Administratora', 
+      href: '/admin', 
+      icon: ShieldCheck,
+      allowedRoles: ['admin'] as UserRole[]
+    },
   ];
 
   const visibleNavigation = allNavigation.filter((item) =>
@@ -110,31 +204,6 @@ export function DashboardLayout() {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
-
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-
-  const matchedTeams = normalizedQuery
-    ? TEAMS_DB.filter(
-        (team) =>
-          team.name.toLowerCase().includes(normalizedQuery) ||
-          team.shortName.toLowerCase().includes(normalizedQuery)
-      )
-    : [];
-
-  const matchedPlayers = normalizedQuery
-    ? PLAYERS_DB.filter((player) => {
-        const fullName = `${player.firstName} ${player.lastName}`.toLowerCase();
-        const reversedName = `${player.lastName} ${player.firstName}`.toLowerCase();
-        const nickname = player.nickname?.toLowerCase() || '';
-        const teamName = player.teamName.toLowerCase();
-        return (
-          fullName.includes(normalizedQuery) ||
-          reversedName.includes(normalizedQuery) ||
-          nickname.includes(normalizedQuery) ||
-          teamName.includes(normalizedQuery)
-        );
-      })
-    : [];
 
   const activeRoleObj = ROLES_HIERARCHY.find((r) => r.id === currentRole) || ROLES_HIERARCHY[0];
 
@@ -168,7 +237,7 @@ export function DashboardLayout() {
         <div className="flex items-center justify-between h-16 px-6 bg-slate-950">
           <Link to="/" className="flex items-center space-x-2">
             <Trophy className="w-6 h-6 text-emerald-400" />
-            <span className="text-lg font-bold tracking-wider">AI LEAGUE</span>
+            <span className="text-lg font-bold tracking-wider">League Manager</span>
           </Link>
           <button className="lg:hidden text-gray-400 hover:text-white" onClick={() => setSidebarOpen(false)}>
             <X className="w-6 h-6" />
@@ -214,7 +283,7 @@ export function DashboardLayout() {
                   <Menu className="w-6 h-6" />
                 </button>
                 <h1 className="text-base sm:text-lg font-bold text-gray-800 truncate">
-                  {isPublicUser ? 'Portal Rozgrywek Piłkarskich' : 'System Zarządzania Ligą'}
+                  {isPublicUser ? 'League Manager' : 'League Manager – Panel Zarządzania'}
                 </h1>
               </div>
             </div>
@@ -230,7 +299,7 @@ export function DashboardLayout() {
                     setSearchQuery(e.target.value);
                     setIsSearchFocused(true);
                   }}
-                  placeholder='Szukaj klubu (np. "orł") lub zawodnika (np. "Kowalski")...'
+                  placeholder='Szukaj klubu (np. "Orły") lub zawodnika (np. "Kowalski")...'
                   className="w-full pl-9 pr-8 py-1.5 text-xs sm:text-sm bg-gray-50 border border-gray-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all"
                 />
                 {searchQuery && (
@@ -243,7 +312,7 @@ export function DashboardLayout() {
                 )}
               </div>
 
-              {isSearchFocused && normalizedQuery.length > 0 && (
+              {isSearchFocused && searchQuery.trim().length > 0 && (
                 <div className="absolute left-0 right-0 mt-2 bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden z-50 max-h-96 overflow-y-auto">
                   {matchedTeams.length === 0 && matchedPlayers.length === 0 ? (
                     <div className="p-4 text-center text-xs text-gray-500">
@@ -363,7 +432,17 @@ export function DashboardLayout() {
         </header>
 
         <main className="flex-1 p-6 overflow-y-auto">
-          <Outlet context={{ currentRole, canEdit, isPublicUser } satisfies RoleContextType} />
+          <Outlet
+            context={
+              {
+                currentRole,
+                canEdit,
+                isPublicUser,
+                favoriteTeamIds,
+                toggleFavoriteTeam,
+              } satisfies RoleContextType
+            }
+          />
         </main>
 
         {currentRole === 'guest' && !privacyAccepted && (
@@ -371,7 +450,7 @@ export function DashboardLayout() {
             <div className="flex items-center space-x-3 text-xs">
               <Lock className="w-5 h-5 text-emerald-400 flex-shrink-0" />
               <p className="text-slate-200 leading-relaxed">
-                <strong>Polityka Prywatności i RODO:</strong> Korzystasz z publicznego widoku rozgrywek jako niezalogowany Gość. Zaloguj się, aby uzyskać dostęp do pełnych relacji meczowych i funkcji społecznościowych.
+                <strong>Polityka Prywatności i RODO:</strong> Korzystasz z publicznego widoku rozgrywek jako niezalogowany Gość. Wrażliwe dane zawodników zostały zanonimizowane po stronie serwera.
               </p>
             </div>
             <button

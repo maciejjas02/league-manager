@@ -1,6 +1,6 @@
 import os
 from datetime import datetime, timedelta, timezone
-from typing import Callable
+from typing import Callable, Optional
 
 import bcrypt
 import jwt
@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 import models
 from database import get_db
 
-SECRET_KEY = os.getenv("JWT_SECRET_KEY", "zmien-ten-klucz-w-produkcji-ai-league-2026")
+SECRET_KEY = os.getenv("JWT_SECRET_KEY", "zmien-ten-klucz-w-produkcji-league-manager-2026")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_HOURS = 24
 
@@ -38,6 +38,20 @@ def create_access_token(user_id: int, role: str) -> str:
         "exp": expire,
     }
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+
+
+def get_optional_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> Optional[models.User]:
+    if credentials is None:
+        return None
+    try:
+        payload = jwt.decode(credentials.credentials, SECRET_KEY, algorithms=[ALGORITHM])
+        user_id = int(payload.get("sub", 0))
+    except (jwt.PyJWTError, ValueError):
+        return None
+    return db.query(models.User).filter(models.User.id == user_id).first()
 
 
 def get_current_user(

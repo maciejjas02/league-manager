@@ -2,7 +2,7 @@ import { createContext, useContext, useState, useEffect, type ReactNode } from '
 import type { UserRole } from '../data/mockDatabase';
 
 const API_URL = 'http://localhost:8000';
-const TOKEN_STORAGE_KEY = 'ai_league_token';
+const TOKEN_STORAGE_KEY = 'league_manager_token';
 
 export interface AuthUser {
   id: number;

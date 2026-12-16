@@ -11,6 +11,9 @@ import { TeamProfileView } from './views/TeamProfileView';
 import { PlayerProfileView } from './views/PlayerProfileView';
 import { AuthView } from './views/AuthView';
 import { ClubOwnerView } from './views/ClubOwnerView';
+import {RefereeLiveView} from './views/RefereeLiveView';
+import { FavoriteTeamsView } from './views/FavoriteTeamsView';
+import { AdminView } from './views/AdminView';
 
 function App() {
   return (
@@ -20,6 +23,9 @@ function App() {
           <Route path="/login" element={<AuthView mode="login" />} />
           <Route path="/register" element={<AuthView mode="register" />} />
           <Route element={<DashboardLayout />}>
+            <Route path="/favorites" element={<FavoriteTeamsView />} />
+            <Route path="/admin" element={<AdminView />} />
+            <Route path="/referee-live" element={<RefereeLiveView />} />
             <Route path="/my-club" element={<ClubOwnerView />} />
             <Route path="/" element={<DashboardHome />} />
             <Route path="/schedule" element={<ScheduleView />} />

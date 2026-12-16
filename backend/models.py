@@ -25,6 +25,18 @@ class User(Base):
 
     referee_profile = relationship("RefereeProfile", back_populates="user", uselist=False)
     owned_team = relationship("Team", back_populates="owner", uselist=False)
+    favorite_teams = relationship("UserFavoriteTeam", back_populates="user", cascade="all, delete-orphan")
+
+
+class UserFavoriteTeam(Base):
+    __tablename__ = "user_favorite_teams"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    team_id = Column(Integer, ForeignKey("teams.id"), nullable=False)
+
+    user = relationship("User", back_populates="favorite_teams")
+    team = relationship("Team")
 
 
 class RefereeProfile(Base):
@@ -61,6 +73,7 @@ class Team(Base):
     founded_year = Column(Integer, default=2024)
     primary_color = Column(String, default="from-emerald-600 to-teal-800")
     description = Column(Text, default="")
+    achievements_json = Column(Text, default="[]")
     global_elo = Column(Float, default=1500.0)
     fair_play_index = Column(Float, default=100.0)
     preferred_time_slot = Column(String, nullable=True)
@@ -86,6 +99,9 @@ class LeagueStanding(Base):
     goals_for = Column(Integer, default=0)
     goals_against = Column(Integer, default=0)
     points = Column(Integer, default=0)
+    penalty_points = Column(Integer, default=0)
+    penalty_reason = Column(String, nullable=True)
+    form_json = Column(Text, default="[]")
 
     league = relationship("League", back_populates="standings")
     team = relationship("Team", back_populates="standings")
@@ -110,7 +126,7 @@ class Player(Base):
     suspension_reason = Column(String, nullable=True)
 
     team = relationship("Team", back_populates="players")
-    stats = relationship("MatchPlayerStats", back_populates="player")
+    stats = relationship("MatchPlayerStats", back_populates="player", cascade="all, delete-orphan")
     lineup_entries = relationship("MatchLineup", back_populates="player", cascade="all, delete-orphan")
 
 
@@ -216,3 +232,25 @@ class MatchReport(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     match = relationship("Match", back_populates="report")
+
+class RefereeApplication(Base):
+    __tablename__ = "referee_applications"
+
+    id = Column(Integer, primary_key=True, index=True)
+    match_id = Column(Integer, ForeignKey("matches.id"), nullable=False)
+    referee_id = Column(Integer, ForeignKey("referee_profiles.id"), nullable=False)
+    status = Column(String, default="Oczekuje")  # Oczekuje, Zaakceptowana, Odrzucona
+    note = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    match = relationship("Match")
+    referee = relationship("RefereeProfile")
+
+
+class SchedulePublication(Base):
+    __tablename__ = "schedule_publications"
+
+    id = Column(Integer, primary_key=True, index=True)
+    is_approved = Column(Boolean, default=False)
+    approved_by = Column(String, nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow)

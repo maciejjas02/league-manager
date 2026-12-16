@@ -3,6 +3,10 @@ from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
+import admin_routes
+import schedule_referee_routes
+import match_routes
+import public_routes
 import club_routes
 import models
 import schemas
@@ -24,10 +28,10 @@ async def lifespan(_app: FastAPI):
     db = SessionLocal()
     try:
         seed_default_users(db)
+        match_routes.ensure_sample_report(db)
     finally:
         db.close()
     yield
-
 
 app = FastAPI(
     title="League Manager API",
@@ -45,6 +49,10 @@ app.add_middleware(
 )
 
 app.include_router(club_routes.router)
+app.include_router(public_routes.router)
+app.include_router(match_routes.router)
+app.include_router(schedule_referee_routes.router)
+app.include_router(admin_routes.router)
 
 @app.get("/")
 def read_root():
