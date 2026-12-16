@@ -14,7 +14,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useUserRole } from '../components/DashboardLayout';
 
-const API_URL = 'http://localhost:8000';
+import { API_URL } from '../config/api';
 
 interface RefereeCardItem {
   id: number;

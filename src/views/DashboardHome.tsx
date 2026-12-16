@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useUserRole } from '../components/DashboardLayout';
 
-const API_URL = 'http://localhost:8000';
+import { API_URL } from '../config/api';
 
 interface SummaryTeam {
   id: number;

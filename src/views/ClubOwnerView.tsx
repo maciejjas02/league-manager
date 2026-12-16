@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
-const API_URL = 'http://localhost:8000';
+import { API_URL } from '../config/api';
 
 interface PlayerItem {
   id: number;

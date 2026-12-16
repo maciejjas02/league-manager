@@ -1,11 +1,20 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Trophy, Mail, Lock, User, AlertCircle, ArrowLeft } from 'lucide-react';
+import { Trophy, Mail, Lock, User, AlertCircle, ArrowLeft, Sparkles } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { trackEvent } from '../utils/analytics';
 
 interface AuthViewProps {
   mode: 'login' | 'register';
 }
+
+const DEMO_ACCOUNTS = [
+  { label: 'Kibic', email: 'kibic@liga.pl', role: 'fan', color: 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100' },
+  { label: 'Właściciel Klubu', email: 'wlasciciel@liga.pl', role: 'club_owner', color: 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100' },
+  { label: 'Sędzia', email: 'sedzia@liga.pl', role: 'referee', color: 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100' },
+  { label: 'Organizator', email: 'organizator@liga.pl', role: 'organizer', color: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' },
+  { label: 'Administrator', email: 'admin@liga.pl', role: 'admin', color: 'bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100' },
+];
 
 export function AuthView({ mode }: AuthViewProps) {
   const isRegister = mode === 'register';
@@ -38,12 +47,28 @@ export function AuthView({ mode }: AuthViewProps) {
           first_name: firstName,
           last_name: lastName,
         });
+        trackEvent('sign_up', { method: 'email' });
       } else {
         await login(email, password);
+        trackEvent('login', { method: 'email' });
       }
       navigate('/');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Wystąpił błąd połączenia z serwerem.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDemoLogin = async (demoEmail: string, role: string) => {
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      await login(demoEmail, 'haslo123');
+      trackEvent('demo_login', { demo_role: role });
+      navigate('/');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nie udało się zalogować na konto testowe.');
     } finally {
       setIsSubmitting(false);
     }
@@ -188,7 +213,27 @@ export function AuthView({ mode }: AuthViewProps) {
             </button>
           </form>
 
-          {isRegister && (
+          {!isRegister ? (
+            <div className="pt-4 border-t border-gray-100 space-y-2.5">
+              <p className="text-[11px] font-bold text-gray-500 uppercase tracking-wider flex items-center justify-center">
+                <Sparkles className="w-3.5 h-3.5 mr-1 text-emerald-600" />
+                Szybki dostęp dla testerów (1 klik)
+              </p>
+              <div className="flex flex-wrap justify-center gap-1.5">
+                {DEMO_ACCOUNTS.map((acc) => (
+                  <button
+                    key={acc.email}
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => handleDemoLogin(acc.email, acc.role)}
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer disabled:opacity-50 ${acc.color}`}
+                  >
+                    {acc.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
             <p className="text-[11px] text-gray-400 text-center leading-relaxed">
               Nowe konta otrzymują domyślnie uprawnienia roli <strong>Kibic</strong>. Uprawnienia Sędziego, Właściciela Klubu lub Organizatora nadaje Administrator.
             </p>

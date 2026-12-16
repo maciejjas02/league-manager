@@ -21,7 +21,7 @@ import {
 import { useUserRole } from '../components/DashboardLayout';
 import { useAuth } from '../context/AuthContext';
 
-const API_URL = 'http://localhost:8000';
+import { API_URL } from '../config/api';
 
 interface LeagueItem {
   id: number;

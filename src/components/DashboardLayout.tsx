@@ -23,7 +23,7 @@ import {
 import { ROLES_HIERARCHY, type UserRole } from '../data/mockDatabase';
 import { useAuth } from '../context/AuthContext';
 
-const API_URL = 'http://localhost:8000';
+import { API_URL } from '../config/api';
 
 interface RoleContextType {
   currentRole: UserRole;

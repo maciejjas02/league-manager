@@ -13,7 +13,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import type { UserRole } from '../data/mockDatabase';
 
-const API_URL = 'http://localhost:8000';
+import { API_URL } from '../config/api';
 
 type AccountRole = Exclude<UserRole, 'guest'>;
 
